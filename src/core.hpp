@@ -56,6 +56,7 @@ struct Opts {
 	std::string fn;
 	int l, c;
 	Opts(Args &a, size_t i, const std::string &f);
+	Opts(const Value &dict, const std::string &f, int line, int col); // a dict inside a list argument
 	bool has(const char *k) const { return kv.count(k) > 0; }
 	long long i(const char *k, long long def);
 	double f(const char *k, double def);

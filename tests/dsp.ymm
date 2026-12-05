@@ -1,0 +1,101 @@
+import Audio
+
+define function peak(samples): {
+    let m = 0.0
+    for s in samples do: {
+        if s > m: { m = s }
+        if -s > m: { m = -s }
+    }
+    return m
+}
+define function tail(samples, n): {
+    return samples[length(samples) - n:]
+}
+
+define function main(): {
+    let high = Audio.Waveform("sine", 1.0, 8000.0, {"channels": 1, "sampleRate": 48000}).read_pcm_frames(4800)
+    let low = Audio.Waveform("sine", 1.0, 100.0, {"channels": 1, "sampleRate": 48000}).read_pcm_frames(4800)
+
+    let lp = Audio.Lpf(1, 48000, 500.0, 4)
+    println(peak(tail(lp.process_pcm_frames(high), 2400)) < 0.01, peak(tail(Audio.Lpf(1, 48000, 500.0).process_pcm_frames(low), 2400)) > 0.9)
+    lp.reinit(20000.0)
+    println(peak(tail(lp.process_pcm_frames(high), 2400)) > 0.8)
+    let hp = Audio.Hpf(1, 48000, 2000.0, 2)
+    println(peak(tail(hp.process_pcm_frames(low), 2400)) < 0.05, peak(tail(Audio.Hpf(1, 48000, 2000.0).process_pcm_frames(high), 2400)) > 0.9)
+    let bp = Audio.Bpf(1, 48000, 8000.0, 2)
+    println(peak(tail(bp.process_pcm_frames(high), 2400)) > 0.5, peak(tail(Audio.Bpf(1, 48000, 8000.0).process_pcm_frames(low), 2400)) < 0.1)
+    let notch = Audio.Notch(1, 48000, 1.0, 8000.0)
+    println(peak(tail(notch.process_pcm_frames(high), 2400)) < 0.05)
+    let boost = Audio.Peak(1, 48000, 12.0, 1.0, 100.0)
+    println(peak(tail(boost.process_pcm_frames(low), 2400)) > 3.0)
+    println(peak(tail(Audio.Loshelf(1, 48000, -12.0, 1.0, 1000.0).process_pcm_frames(low), 2400)) < 0.3, peak(tail(Audio.Hishelf(1, 48000, -12.0, 1.0, 1000.0).process_pcm_frames(high), 2400)) < 0.3)
+    let unity = Audio.Biquad(1, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+    println(unity.process_pcm_frames([0.5, -0.25]))
+    unity.reinit(0.5, 0.0, 0.0, 1.0, 0.0, 0.0)
+    println(unity.process_pcm_frames([0.5, -0.25]))
+
+    ~ in pieces gives the same as at once
+    let whole = Audio.Lpf(1, 48000, 1000.0, 2).process_pcm_frames(high)
+    let pieces = Audio.Lpf(1, 48000, 1000.0, 2)
+    let a = pieces.process_pcm_frames(high[:2400])
+    let b = pieces.process_pcm_frames(high[2400:])
+    println((a + b) === whole)
+
+    ~ an echo after exactly 4 frames
+    let echo = Audio.Delay(1, 48000, 4, 0.5)
+    echo.set_wet(1.0)
+    echo.set_dry(1.0)
+    println(echo.process_pcm_frames([1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]), echo.get_wet(), echo.get_decay())
+
+    let g = Audio.Gainer(2, 0)
+    g.set_gains([0.5, 2.0])
+    println(g.process_pcm_frames([1.0, 1.0, 1.0, 1.0]))
+    g.set_master_volume(0.5)
+    println(g.get_master_volume(), g.process_pcm_frames([1.0, 1.0]))
+
+    let p = Audio.Panner(2, "pan")
+    p.set_pan(1.0)
+    let panned = p.process_pcm_frames([1.0, 1.0])
+    println(panned[0] < panned[1], p.get_pan(), p.get_mode())
+
+    let f = Audio.Fader(1, 48000)
+    f.set_fade(1.0, 0.0, 4)
+    println(f.process_pcm_frames([1.0, 1.0, 1.0, 1.0, 1.0, 1.0]), f.get_current_volume())
+
+    ~ 3D: a source far away is quieter
+    let listener = Audio.SpatializerListener(2)
+    listener.set_position(0.0, 0.0, 0.0)
+    let near = Audio.Spatializer(1, 2)
+    near.set_position(0.0, 0.0, -1.0)
+    let far = Audio.Spatializer(1, 2)
+    far.set_position(0.0, 0.0, -20.0)
+    let tone = low[:960]
+    near.process_pcm_frames(listener, tone)
+    far.process_pcm_frames(listener, tone)
+    let pn = peak(near.process_pcm_frames(listener, tone))
+    let pf = peak(far.process_pcm_frames(listener, tone))
+    println(pn > pf, length(near.process_pcm_frames(listener, [0.0, 0.0])), near.get_position(), near.get_attenuation_model(), listener.get_speed_of_sound() > 300.0, listener.is_enabled())
+    far.set_attenuation_model("none")
+    far.process_pcm_frames(listener, tone)
+    println(peak(far.process_pcm_frames(listener, tone)) > pf)
+
+    ~ conversion
+    let r = Audio.Resampler(1, 48000, 24000)
+    let halved = r.process_pcm_frames(low)
+    println(length(halved) >= 2390 and length(halved) <= 2400, r.get_expected_output_frame_count(4800), r.get_input_latency() >= 0)
+    r.set_rate(48000, 96000)
+    println(length(r.process_pcm_frames(low[:100])) >= 190)
+    let cc = Audio.ChannelConverter(1, 2)
+    println(cc.process_pcm_frames([0.5, -0.5]))
+    let down = Audio.ChannelConverter(2, 1, "simple")
+    println(down.process_pcm_frames([0.25, 0.75]))
+    let dc = Audio.DataConverter(1, 2, 48000, 24000)
+    println(length(dc.process_pcm_frames(low)) >= 4780)
+
+    try: { Audio.Lpf(1, 48000, 500.0, 9) } catch Error as e do: { println(e.message) }
+    try: { lp.process_pcm_frames(["x"]) } catch Error as e do: { println(e.message) }
+    try: { Audio.Gainer(2, 0).set_gains([1.0]) } catch Error as e do: { println(e.message) }
+    try: { near.process_pcm_frames(Audio.SpatializerListener(1), tone) } catch Error as e do: { println(e.message) }
+    try: { Audio.Delay(1, 48000, 0, 0.5) } catch Error as e do: { println(e.message) }
+    try: { Audio.Resampler(1, 48000, 24000, {"order": 99}) } catch Error as e do: { println(e.message) }
+}

@@ -1,0 +1,16 @@
+true
+Null list true
+Null 2 48000 stopped 4800
+1000 1000 3800
+0.5 true
+true started
+0 false
+list 0 1
+true 0 string
+Audio.Device.write: this device does not play
+Audio.Device.read: this device does not capture
+Audio.Device.write: the number of samples is not a multiple of the channels (2)
+Audio.Device: unknown device type 'sideways', use "playback", "capture", "duplex", "loopback"
+Audio.Device: channels must be from 1 to 254
+true
+Audio.Device: no device with that index (1 playback, 1 capture)

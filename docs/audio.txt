@@ -46,6 +46,18 @@ FUNCTION: Audio.from_integer_samples(samples: list[int], format: str) -> list[fl
     Integer samples of a format back to floats from -1 to 1.
 
 ----------------------------------------------------------------------------
+FUNCTION: Audio.get_enabled_backends() -> list[str]
+    The backends compiled into this library for this system.
+
+----------------------------------------------------------------------------
+FUNCTION: Audio.wav_target_write_size_bytes(options: dict, frames: int) -> int
+    The size in bytes of a WAV file with this many frames. options: "channels" and "sampleRate" (required), "format": "pcm" (default), "ieee_float", "alaw" or "mulaw"; "bitsPerSample": 8, 16 (default for pcm), 24, 32 (default for ieee_float) or 64; "container": "riff" (default), "w64" or "rf64"; "metadata": a list of dicts as Wav.get_metadata() returns them (riff and rf64 only).
+
+----------------------------------------------------------------------------
+FUNCTION: Audio.wav_version_string() -> str
+    The version of dr_wav inside miniaudio.
+
+----------------------------------------------------------------------------
 CLASS: Audio.Engine
     Mixes sounds and plays them on the default playback device, with 3D positions and listeners. With the option noDevice it plays nothing and read() returns the mixed samples instead (for offline rendering and tests). Owns a resource: released by close(), by `delete`, or when the last reference dies.
 
@@ -912,3 +924,763 @@ METHOD: Encoder.closed() -> bool
 
 METHOD: Encoder.write_pcm_frames(samples: list[float]) -> int
     Append interleaved float samples (from -1 to 1); returns the frames written.
+
+----------------------------------------------------------------------------
+CLASS: Audio.Context
+    The audio system: which backend is used, and the devices it has. Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.Context(backends?: str | list[str]) -> Context
+    A context on the first backend that works, or on those named, in order: "pulseaudio", "alsa", "jack", "oss", "wasapi", "coreaudio", "null" (no hardware), ...
+
+
+METHOD: Context.close() -> None
+    Release the resource now. Safe to call twice.
+
+
+METHOD: Context.closed() -> bool
+    True once the resource was released.
+
+
+METHOD: Context.get_backend_name() -> str
+    The backend in use.
+
+
+METHOD: Context.get_devices() -> dict
+    {"playback": [...], "capture": [...]}, each device a dict {"name", "isDefault", "index"}.
+
+
+METHOD: Context.is_loopback_supported() -> bool
+    True when the backend can capture what is being played.
+
+----------------------------------------------------------------------------
+CLASS: Audio.Device
+    A playback, capture, duplex or loopback device. Playback plays what write() queues; capture keeps what it hears for read(). The device stops and closes when it goes. Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.Device(type: str, options?: dict) -> Device
+    type: "playback", "capture", "duplex" (both) or "loopback" (capture what the system plays). options: "channels" (default 2), "captureChannels" (default: channels), "sampleRate" (default 48000), "bufferFrames" (size of each queue, default 1 second), "periodFrames", "backends" (as for Context), "playbackDevice", "captureDevice" (the index from Context.get_devices for those backends).
+
+
+METHOD: Device.close() -> None
+    Release the resource now. Safe to call twice.
+
+
+METHOD: Device.closed() -> bool
+    True once the resource was released.
+
+
+METHOD: Device.start() -> None
+    Start the device's audio thread.
+
+
+METHOD: Device.stop() -> None
+    Stop the device.
+
+
+METHOD: Device.is_started() -> bool
+    True while running.
+
+
+METHOD: Device.get_state() -> str
+    "stopped", "starting", "started" or "stopping".
+
+
+METHOD: Device.write(samples: list[float]) -> int
+    Queue interleaved samples for playback; returns how many frames fitted (the rest did not: wait and write it again).
+
+
+METHOD: Device.read(maxFrames?: int) -> list[float]
+    Take captured samples (interleaved), up to maxFrames (default: all that are waiting).
+
+
+METHOD: Device.get_queued_frames() -> int
+    Frames queued for playback and not yet played.
+
+
+METHOD: Device.get_free_frames() -> int
+    Frames that write() can take now.
+
+
+METHOD: Device.get_captured_frames() -> int
+    Frames captured and not yet read.
+
+
+METHOD: Device.get_underruns() -> int
+    Frames the device had to play as silence because nothing was queued.
+
+
+METHOD: Device.get_overruns() -> int
+    Captured frames lost because read() was not called in time.
+
+
+METHOD: Device.clear() -> None
+    Drop everything queued and captured.
+
+
+METHOD: Device.set_master_volume(volume: float) -> None
+    Volume applied by the device (0 to 1).
+
+
+METHOD: Device.get_master_volume() -> float
+    Volume applied by the device.
+
+
+METHOD: Device.set_master_volume_db(db: float) -> None
+    Device volume in decibels (0 or less).
+
+
+METHOD: Device.get_master_volume_db() -> float
+    Device volume in decibels.
+
+
+METHOD: Device.get_name(side?: str) -> str
+    The name of the device: side "playback" (default for a playback device) or "capture".
+
+
+METHOD: Device.get_sample_rate() -> int
+    The sample rate of the samples written and read.
+
+
+METHOD: Device.get_channels() -> int
+    Channels of the playback side (or of capture for a capture device).
+
+
+METHOD: Device.get_backend_name() -> str
+    The backend the device runs on.
+
+----------------------------------------------------------------------------
+CLASS: Audio.Processor
+    Changes a list of interleaved samples and keeps its state between calls (filters, effects, converters). Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+METHOD: Processor.close() -> None
+    Release the resource now. Safe to call twice.
+
+
+METHOD: Processor.closed() -> bool
+    True once the resource was released.
+
+----------------------------------------------------------------------------
+CLASS: Audio.Biquad
+    A biquad filter from its six coefficients. Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.Biquad(channels: int, b0: float, b1: float, b2: float, a0: float, a1: float, a2: float) -> Biquad
+    A biquad filter from its six coefficients.
+
+
+METHOD: Biquad.process_pcm_frames(samples: list[float]) -> list[float]
+    Filter interleaved samples.
+
+
+METHOD: Biquad.reinit(b0: float, b1: float, b2: float, a0: float, a1: float, a2: float) -> None
+    New coefficients; the filter's state is kept.
+
+----------------------------------------------------------------------------
+CLASS: Audio.Lpf
+    A low-pass filter (Butterworth), order 1 to 8 (default 2). Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.Lpf(channels: int, sampleRate: int, cutoff: float, order?: int) -> Lpf
+    A low-pass filter (Butterworth), order 1 to 8 (default 2).
+
+
+METHOD: Lpf.process_pcm_frames(samples: list[float]) -> list[float]
+    Filter interleaved samples.
+
+
+METHOD: Lpf.reinit(cutoff: float) -> None
+    New cutoff (the order stays).
+
+----------------------------------------------------------------------------
+CLASS: Audio.Hpf
+    A high-pass filter, order 1 to 8 (default 2). Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.Hpf(channels: int, sampleRate: int, cutoff: float, order?: int) -> Hpf
+    A high-pass filter, order 1 to 8 (default 2).
+
+
+METHOD: Hpf.process_pcm_frames(samples: list[float]) -> list[float]
+    Filter interleaved samples.
+
+
+METHOD: Hpf.reinit(cutoff: float) -> None
+    New cutoff (the order stays).
+
+----------------------------------------------------------------------------
+CLASS: Audio.Bpf
+    A band-pass filter around a frequency, even order 2 to 8 (default 2). Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.Bpf(channels: int, sampleRate: int, cutoff: float, order?: int) -> Bpf
+    A band-pass filter around a frequency, even order 2 to 8 (default 2).
+
+
+METHOD: Bpf.process_pcm_frames(samples: list[float]) -> list[float]
+    Filter interleaved samples.
+
+
+METHOD: Bpf.reinit(cutoff: float) -> None
+    New frequency (the order stays).
+
+----------------------------------------------------------------------------
+CLASS: Audio.Notch
+    A notch filter: removes one frequency. Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.Notch(channels: int, sampleRate: int, q: float, frequency: float) -> Notch
+    A notch filter: removes one frequency.
+
+
+METHOD: Notch.process_pcm_frames(samples: list[float]) -> list[float]
+    Filter interleaved samples.
+
+
+METHOD: Notch.reinit(q: float, frequency: float) -> None
+    New width and frequency.
+
+----------------------------------------------------------------------------
+CLASS: Audio.Peak
+    A peaking equalizer. Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.Peak(channels: int, sampleRate: int, gainDB: float, q: float, frequency: float) -> Peak
+    A peaking equalizer.
+
+
+METHOD: Peak.process_pcm_frames(samples: list[float]) -> list[float]
+    Filter interleaved samples.
+
+
+METHOD: Peak.reinit(gainDB: float, q: float, frequency: float) -> None
+    New gain, width and frequency.
+
+----------------------------------------------------------------------------
+CLASS: Audio.Loshelf
+    A low-shelf equalizer. Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.Loshelf(channels: int, sampleRate: int, gainDB: float, slope: float, frequency: float) -> Loshelf
+    A low-shelf equalizer.
+
+
+METHOD: Loshelf.process_pcm_frames(samples: list[float]) -> list[float]
+    Filter interleaved samples.
+
+
+METHOD: Loshelf.reinit(gainDB: float, slope: float, frequency: float) -> None
+    New gain, slope and frequency.
+
+----------------------------------------------------------------------------
+CLASS: Audio.Hishelf
+    A high-shelf equalizer. Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.Hishelf(channels: int, sampleRate: int, gainDB: float, slope: float, frequency: float) -> Hishelf
+    A high-shelf equalizer.
+
+
+METHOD: Hishelf.process_pcm_frames(samples: list[float]) -> list[float]
+    Filter interleaved samples.
+
+
+METHOD: Hishelf.reinit(gainDB: float, slope: float, frequency: float) -> None
+    New gain, slope and frequency.
+
+----------------------------------------------------------------------------
+CLASS: Audio.Delay
+    An echo on a list of samples. Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.Delay(channels: int, sampleRate: int, delayFrames: int, decay: float) -> Delay
+    The input comes back after delayFrames, each repeat decay times quieter.
+
+
+METHOD: Delay.process_pcm_frames(samples: list[float]) -> list[float]
+    Add the echo to interleaved samples.
+
+
+METHOD: Delay.set_wet(value: float) -> None
+    Level of the echo.
+
+
+METHOD: Delay.get_wet() -> float
+    Level of the echo.
+
+
+METHOD: Delay.set_dry(value: float) -> None
+    Level of the original.
+
+
+METHOD: Delay.get_dry() -> float
+    Level of the original.
+
+
+METHOD: Delay.set_decay(value: float) -> None
+    How much quieter each repeat is.
+
+
+METHOD: Delay.get_decay() -> float
+    How much quieter each repeat is.
+
+----------------------------------------------------------------------------
+CLASS: Audio.Gainer
+    Applies a gain per channel, smoothed over a number of frames so changes do not click. Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.Gainer(channels: int, smoothFrames: int) -> Gainer
+    smoothFrames: how long a gain change takes.
+
+
+METHOD: Gainer.process_pcm_frames(samples: list[float]) -> list[float]
+    Apply the gains.
+
+
+METHOD: Gainer.set_gain(gain: float) -> None
+    One gain for every channel.
+
+
+METHOD: Gainer.set_gains(gains: list[float]) -> None
+    One gain per channel.
+
+
+METHOD: Gainer.set_master_volume(volume: float) -> None
+    A volume applied on top of the gains.
+
+
+METHOD: Gainer.get_master_volume() -> float
+    The volume on top of the gains.
+
+----------------------------------------------------------------------------
+CLASS: Audio.Panner
+    Moves a stereo signal left or right. Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.Panner(channels: int, mode?: str) -> Panner
+    mode: "balance" (default) or "pan".
+
+
+METHOD: Panner.process_pcm_frames(samples: list[float]) -> list[float]
+    Pan the samples.
+
+
+METHOD: Panner.set_pan(pan: float) -> None
+    From -1 (left) to 1 (right).
+
+
+METHOD: Panner.get_pan() -> float
+    The pan.
+
+
+METHOD: Panner.set_mode(mode: str) -> None
+    "balance" or "pan".
+
+
+METHOD: Panner.get_mode() -> str
+    "balance" or "pan".
+
+----------------------------------------------------------------------------
+CLASS: Audio.Fader
+    Fades the volume of a signal from one level to another over a number of frames. Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.Fader(channels: int, sampleRate: int) -> Fader
+    A fader at full volume.
+
+
+METHOD: Fader.process_pcm_frames(samples: list[float]) -> list[float]
+    Apply the fade.
+
+
+METHOD: Fader.set_fade(from: float, to: float, frames: int, startOffset?: int) -> None
+    Fade from one volume to another over a number of frames; from -1 starts at the current volume. startOffset delays the start by that many frames.
+
+
+METHOD: Fader.get_current_volume() -> float
+    The volume now.
+
+----------------------------------------------------------------------------
+CLASS: Audio.SpatializerListener
+    Where a listener is, for Spatializer: position, direction, velocity, cone. Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.SpatializerListener(channels: int) -> SpatializerListener
+    A listener whose output has this many channels.
+
+
+METHOD: SpatializerListener.close() -> None
+    Release the resource now. Safe to call twice.
+
+
+METHOD: SpatializerListener.closed() -> bool
+    True once the resource was released.
+
+
+METHOD: SpatializerListener.set_position(x: float, y: float, z: float) -> None
+    Set the position.
+
+
+METHOD: SpatializerListener.get_position() -> list[float]
+    The position as [x, y, z].
+
+
+METHOD: SpatializerListener.set_direction(x: float, y: float, z: float) -> None
+    Set the direction.
+
+
+METHOD: SpatializerListener.get_direction() -> list[float]
+    The direction as [x, y, z].
+
+
+METHOD: SpatializerListener.set_velocity(x: float, y: float, z: float) -> None
+    Set the velocity.
+
+
+METHOD: SpatializerListener.get_velocity() -> list[float]
+    The velocity as [x, y, z].
+
+
+METHOD: SpatializerListener.set_world_up(x: float, y: float, z: float) -> None
+    Set the world_up.
+
+
+METHOD: SpatializerListener.get_world_up() -> list[float]
+    The world_up as [x, y, z].
+
+
+METHOD: SpatializerListener.set_cone(innerAngle: float, outerAngle: float, outerGain: float) -> None
+    The listener's cone in radians.
+
+
+METHOD: SpatializerListener.get_cone() -> list[float]
+    [innerAngle, outerAngle, outerGain].
+
+
+METHOD: SpatializerListener.set_speed_of_sound(speed: float) -> None
+    Speed of sound for the Doppler effect (default 343.3).
+
+
+METHOD: SpatializerListener.get_speed_of_sound() -> float
+    Speed of sound.
+
+
+METHOD: SpatializerListener.set_enabled(on: bool) -> None
+    A disabled listener hears nothing.
+
+
+METHOD: SpatializerListener.is_enabled() -> bool
+    True when enabled.
+
+----------------------------------------------------------------------------
+CLASS: Audio.Spatializer
+    Places a signal in 3D relative to a SpatializerListener: distance attenuation, direction, cones, Doppler. Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.Spatializer(channelsIn: int, channelsOut: int) -> Spatializer
+    A spatializer from channelsIn to channelsOut.
+
+
+METHOD: Spatializer.process_pcm_frames(listener: SpatializerListener, samples: list[float]) -> list[float]
+    Spatialize interleaved samples (channelsIn) for a listener; the result has channelsOut channels.
+
+
+METHOD: Spatializer.set_position(x: float, y: float, z: float) -> None
+    Set the position.
+
+
+METHOD: Spatializer.get_position() -> list[float]
+    The position as [x, y, z].
+
+
+METHOD: Spatializer.set_direction(x: float, y: float, z: float) -> None
+    Set the direction.
+
+
+METHOD: Spatializer.get_direction() -> list[float]
+    The direction as [x, y, z].
+
+
+METHOD: Spatializer.set_velocity(x: float, y: float, z: float) -> None
+    Set the velocity.
+
+
+METHOD: Spatializer.get_velocity() -> list[float]
+    The velocity as [x, y, z].
+
+
+METHOD: Spatializer.set_rolloff(value: float) -> None
+    How fast the volume falls with distance.
+
+
+METHOD: Spatializer.get_rolloff() -> float
+    How fast the volume falls with distance.
+
+
+METHOD: Spatializer.set_min_gain(value: float) -> None
+    Lowest gain from distance.
+
+
+METHOD: Spatializer.get_min_gain() -> float
+    Lowest gain from distance.
+
+
+METHOD: Spatializer.set_max_gain(value: float) -> None
+    Highest gain from distance.
+
+
+METHOD: Spatializer.get_max_gain() -> float
+    Highest gain from distance.
+
+
+METHOD: Spatializer.set_min_distance(value: float) -> None
+    Distance below which there is no attenuation.
+
+
+METHOD: Spatializer.get_min_distance() -> float
+    Distance below which there is no attenuation.
+
+
+METHOD: Spatializer.set_max_distance(value: float) -> None
+    Distance beyond which there is no more attenuation.
+
+
+METHOD: Spatializer.get_max_distance() -> float
+    Distance beyond which there is no more attenuation.
+
+
+METHOD: Spatializer.set_doppler_factor(value: float) -> None
+    Strength of the Doppler effect.
+
+
+METHOD: Spatializer.get_doppler_factor() -> float
+    Strength of the Doppler effect.
+
+
+METHOD: Spatializer.set_directional_attenuation_factor(value: float) -> None
+    Strength of the cone's attenuation.
+
+
+METHOD: Spatializer.get_directional_attenuation_factor() -> float
+    Strength of the cone's attenuation.
+
+
+METHOD: Spatializer.set_attenuation_model(model: str) -> None
+    "none", "inverse", "linear" or "exponential".
+
+
+METHOD: Spatializer.get_attenuation_model() -> str
+    The attenuation model.
+
+
+METHOD: Spatializer.set_positioning(positioning: str) -> None
+    "absolute" or "relative".
+
+
+METHOD: Spatializer.get_positioning() -> str
+    "absolute" or "relative".
+
+
+METHOD: Spatializer.set_cone(innerAngle: float, outerAngle: float, outerGain: float) -> None
+    The source's cone in radians.
+
+
+METHOD: Spatializer.get_cone() -> list[float]
+    [innerAngle, outerAngle, outerGain].
+
+
+METHOD: Spatializer.set_master_volume(volume: float) -> None
+    Volume on top of the spatialization.
+
+
+METHOD: Spatializer.get_input_channels() -> int
+    channelsIn.
+
+
+METHOD: Spatializer.get_output_channels() -> int
+    channelsOut.
+
+----------------------------------------------------------------------------
+CLASS: Audio.Resampler
+    Changes the sample rate of a signal, in pieces. Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.Resampler(channels: int, rateIn: int, rateOut: int, options?: dict) -> Resampler
+    options: "algorithm" ("linear"), "order" (low-pass order of the linear resampler, 0 to 8, default 4).
+
+
+METHOD: Resampler.process_pcm_frames(samples: list[float]) -> list[float]
+    Resample interleaved samples; the result has about rateOut/rateIn as many frames (a few are held back between calls).
+
+
+METHOD: Resampler.set_rate(rateIn: int, rateOut: int) -> None
+    New rates.
+
+
+METHOD: Resampler.set_rate_ratio(ratio: float) -> None
+    New ratio rateIn / rateOut.
+
+
+METHOD: Resampler.get_input_latency() -> int
+    Frames of delay on the input side.
+
+
+METHOD: Resampler.get_output_latency() -> int
+    Frames of delay on the output side.
+
+
+METHOD: Resampler.get_expected_output_frame_count(inputFrames: int) -> int
+    Frames a call with this many input frames makes.
+
+
+METHOD: Resampler.get_required_input_frame_count(outputFrames: int) -> int
+    Input frames needed for this many output frames.
+
+
+METHOD: Resampler.reset() -> None
+    Forget the held-back frames.
+
+----------------------------------------------------------------------------
+CLASS: Audio.ChannelConverter
+    Changes the number of channels (mono to stereo, 5.1 to stereo, ...). Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.ChannelConverter(channelsIn: int, channelsOut: int, mixMode?: str) -> ChannelConverter
+    mixMode: "rectangular" (default: mix by speaker position) or "simple" (drop or copy channels).
+
+
+METHOD: ChannelConverter.process_pcm_frames(samples: list[float]) -> list[float]
+    Convert interleaved samples.
+
+----------------------------------------------------------------------------
+CLASS: Audio.DataConverter
+    Changes channels and sample rate in one step. Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.DataConverter(channelsIn: int, channelsOut: int, rateIn: int, rateOut: int, options?: dict) -> DataConverter
+    options: "mixMode" ("rectangular", "simple"), "allowDynamicSampleRate" (bool: lets set_rate be used later).
+
+
+METHOD: DataConverter.process_pcm_frames(samples: list[float]) -> list[float]
+    Convert interleaved samples.
+
+
+METHOD: DataConverter.set_rate(rateIn: int, rateOut: int) -> None
+    New rates (needs allowDynamicSampleRate).
+
+
+METHOD: DataConverter.set_rate_ratio(ratio: float) -> None
+    New ratio (needs allowDynamicSampleRate).
+
+
+METHOD: DataConverter.get_input_latency() -> int
+    Frames of delay on the input side.
+
+
+METHOD: DataConverter.get_output_latency() -> int
+    Frames of delay on the output side.
+
+
+METHOD: DataConverter.reset() -> None
+    Forget held-back frames.
+
+----------------------------------------------------------------------------
+CLASS: Audio.Wav
+    A WAV file read with every detail dr_wav offers: RIFF, RIFX, Wave64, RF64 and AIFF containers; PCM, IEEE float, A-law, mu-law, MS ADPCM and IMA ADPCM; raw bytes; and every metadata chunk. The file closes when the object goes. Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.Wav(source: str | list[int], options?: dict) -> Wav
+    source: a path, or the bytes of a WAV file. options: "metadata": false skips reading metadata (default true); "sequential": true reads straight through without seeking (no metadata then).
+
+
+METHOD: Wav.close() -> None
+    Release the resource now. Safe to call twice.
+
+
+METHOD: Wav.closed() -> bool
+    True once the resource was released.
+
+
+METHOD: Wav.get_channels() -> int
+    Channels.
+
+
+METHOD: Wav.get_sample_rate() -> int
+    Frames per second.
+
+
+METHOD: Wav.get_bits_per_sample() -> int
+    Bits per sample as stored.
+
+
+METHOD: Wav.get_format() -> str
+    How samples are stored: "pcm", "ieee_float", "alaw", "mulaw", "adpcm", "dvi_adpcm" or "other" (an extensible file is translated to its real format).
+
+
+METHOD: Wav.get_container() -> str
+    "riff", "rifx", "w64", "rf64" or "aiff".
+
+
+METHOD: Wav.get_fmt() -> dict
+    The fmt chunk as stored: formatTag, channels, sampleRate, avgBytesPerSec, blockAlign, bitsPerSample, extendedSize, validBitsPerSample, channelMask, subFormat (16 bytes).
+
+
+METHOD: Wav.get_length_in_pcm_frames() -> int
+    Frames in the file.
+
+
+METHOD: Wav.get_cursor_in_pcm_frames() -> int
+    The next frame to read.
+
+
+METHOD: Wav.seek_to_pcm_frame(frame: int) -> None
+    Move to a frame (not after reading sequentially).
+
+
+METHOD: Wav.read_pcm_frames_f32(frames: int) -> list[float]
+    The next frames as interleaved floats from -1 to 1, whatever the stored format (fewer at the end).
+
+
+METHOD: Wav.read_pcm_frames_s16(frames: int) -> list[int]
+    The next frames as interleaved 16-bit integers.
+
+
+METHOD: Wav.read_pcm_frames_s32(frames: int) -> list[int]
+    The next frames as interleaved 32-bit integers.
+
+
+METHOD: Wav.read_raw(bytes: int) -> list[int]
+    The next bytes of the data chunk exactly as stored (any format, also ADPCM blocks).
+
+
+METHOD: Wav.get_metadata() -> list[dict]
+    Every metadata chunk read, in file order. Each dict has "type": "cue" (points), "smpl" (sampler and loops), "inst", "acid", "bext" (broadcast extension), "label", "note", "region" (labelled cue region), "info" (key and text) or "unknown" (id, location, data). The same dicts are accepted by WavWriter.
+
+----------------------------------------------------------------------------
+CLASS: Audio.WavWriter
+    Writes a WAV file, or WAV bytes in memory, in any format and container dr_wav writes, with metadata. The file is complete when the writer goes or on finish(). Owns a resource: released by close(), by `delete`, or when the last reference dies.
+
+
+CONSTRUCTOR: Audio.WavWriter(target: str | None, options: dict) -> WavWriter
+    target: a path, or None to write into memory (finish() returns the bytes). options: "channels" and "sampleRate" (required), "format": "pcm" (default), "ieee_float", "alaw" or "mulaw"; "bitsPerSample": 8, 16 (default for pcm), 24, 32 (default for ieee_float) or 64; "container": "riff" (default), "w64" or "rf64"; "metadata": a list of dicts as Wav.get_metadata() returns them (riff and rf64 only).
+
+
+METHOD: WavWriter.close() -> None
+    Release the resource now. Safe to call twice.
+
+
+METHOD: WavWriter.closed() -> bool
+    True once the resource was released.
+
+
+METHOD: WavWriter.write_pcm_frames(samples: list[float]) -> int
+    Append interleaved float samples (from -1 to 1), converted to the file's format; returns the frames written. For "alaw" and "mulaw" use write_raw.
+
+
+METHOD: WavWriter.write_raw(bytes: list[int]) -> int
+    Append bytes to the data chunk exactly as given (samples little-endian); returns the bytes written.
+
+
+METHOD: WavWriter.finish() -> list[int]
+    Complete the file now (sizes and metadata are written); returns the bytes for a writer in memory, an empty list for a file. Later writes fail.

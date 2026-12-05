@@ -1,0 +1,37 @@
+800
+true [82, 73, 70, 70] [87, 65, 86, 69]
+Audio.WavWriter.write_pcm_frames: the writer is finished
+2 8000 16 pcm riff 800
+4 32000
+cue 2 400 data
+smpl 69 pingpong 399
+inst 60 80 -3
+acid 4 120.0
+bext made by the test y-- 2026-12-06 48000 64
+unknown abcd top_level [1, 2, 3, 4]
+info title A test tone
+info artist y--
+label 1 start
+note 2 middle
+region 300 rgn  intro
+[]
+1600 true
+10 [-5062, -5062] [-5062, -5062]
+[0, 0, 0, 0] 1598
+[]
+riff pcm 24 800 true []
+[]
+riff ieee_float 64 800 true []
+[]
+w64 pcm 16 800 true []
+[]
+rf64 ieee_float 32 800 true [{"text" : "test", "key" : "genre", "type" : "info"}]
+2 [16384, -16384] [0.5, -0.5]
+Audio.Wav: cannot open 'no_such_file.wav'
+Audio.Wav: not a WAV file dr_wav can read
+Audio.WavWriter: "bitsPerSample" must be 8, 16, 24 or 32 for "pcm", 32 or 64 for "ieee_float", 8 for "alaw" and "mulaw"
+Audio.WavWriter: dr_wav reads RIFX and AIFF but writes only "riff", "w64" and "rf64"
+Audio.WavWriter: dr_wav writes metadata only into "riff" and "rf64"
+Audio.WavWriter metadata: unknown info key 'mood', use "software", "copyright", "title", "artist", "comment", "date", "genre", "album", "tracknumber", "location", "organization", "keywords", "medium", "description"
+Audio.WavWriter metadata: unknown option "colour" (use type, points)
+Audio.WavWriter.write_pcm_frames: this format takes encoded bytes, use write_raw

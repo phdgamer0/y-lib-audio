@@ -1,0 +1,85 @@
+import Audio
+
+define function close(a, b): {
+    if length(a) !== length(b): { return false }
+    for i in range(length(a)) do: {
+        let d = a[i] - b[i]
+        if d > 0.001 or d < -0.001: { return false }
+    }
+    return true
+}
+
+define function main(): {
+    let tone = Audio.Waveform("sine", 0.5, 440.0, {"channels": 2, "sampleRate": 8000}).read_pcm_frames(800)
+    let meta = [
+        {"type": "info", "key": "title", "text": "A test tone"},
+        {"type": "info", "key": "artist", "text": "y--"},
+        {"type": "cue", "points": [{"id": 1, "sampleOffset": 100}, {"id": 2, "sampleOffset": 400}]},
+        {"type": "label", "cuePointId": 1, "text": "start"},
+        {"type": "note", "cuePointId": 2, "text": "middle"},
+        {"type": "region", "cuePointId": 1, "sampleLength": 300, "text": "intro"},
+        {"type": "smpl", "midiUnityNote": 69, "samplePeriodNanoseconds": 125000, "loops": [{"cuePointId": 1, "type": "pingpong", "firstSampleOffset": 100, "lastSampleOffset": 399}]},
+        {"type": "inst", "midiUnityNote": 69, "lowNote": 60, "highNote": 80, "lowVelocity": 1, "highVelocity": 127, "gainDecibels": -3},
+        {"type": "acid", "flags": 1, "midiUnityNote": 69, "numBeats": 4, "meterDenominator": 4, "meterNumerator": 4, "tempo": 120.0},
+        {"type": "bext", "description": "made by the test", "originatorName": "y--", "originationDate": "2026-12-06", "originationTime": "12:00:00", "timeReference": 48000, "version": 1},
+        {"type": "unknown", "id": "abcd", "data": [1, 2, 3, 4]}
+    ]
+
+    ~ in memory, 16-bit PCM, with metadata
+    let opts = {"channels": 2, "sampleRate": 8000, "metadata": meta}
+    let w = Audio.WavWriter(None, opts)
+    println(w.write_pcm_frames(tone))
+    let bytes = w.finish()
+    println(length(bytes) === Audio.wav_target_write_size_bytes(opts, 800), bytes[:4], bytes[8:12])
+    try: { w.write_pcm_frames(tone) } catch Error as e do: { println(e.message) }
+
+    let r = Audio.Wav(bytes)
+    println(r.get_channels(), r.get_sample_rate(), r.get_bits_per_sample(), r.get_format(), r.get_container(), r.get_length_in_pcm_frames())
+    println(r.get_fmt()["blockAlign"], r.get_fmt()["avgBytesPerSec"])
+    for m in r.get_metadata() do: {
+        let t = m["type"]
+        if t === "info": { println("info", m["key"], m["text"]) }
+        if t === "cue": { println("cue", length(m["points"]), m["points"][1]["sampleOffset"], m["points"][0]["dataChunkId"]) }
+        if t === "label" or t === "note": { println(t, m["cuePointId"], m["text"]) }
+        if t === "region": { println(t, m["sampleLength"], m["purposeId"], m["text"]) }
+        if t === "smpl": { println(t, m["midiUnityNote"], m["loops"][0]["type"], m["loops"][0]["lastSampleOffset"]) }
+        if t === "inst": { println(t, m["lowNote"], m["highNote"], m["gainDecibels"]) }
+        if t === "acid": { println(t, m["numBeats"], m["tempo"]) }
+        if t === "bext": { println(t, m["description"], m["originatorName"], m["originationDate"], m["timeReference"], length(m["umid"])) }
+        if t === "unknown": { println(t, m["id"], m["location"], m["data"]) }
+    }
+    println(Audio.Wav(bytes, {"metadata": false}).get_metadata())
+    let back = r.read_pcm_frames_f32(800)
+    println(length(back), close(back, tone))
+    r.seek_to_pcm_frame(10)
+    println(r.get_cursor_in_pcm_frames(), r.read_pcm_frames_s16(1), Audio.to_integer_samples(tone[20:22], "s16"))
+    r.seek_to_pcm_frame(0)
+    println(r.read_raw(4), length(r.read_pcm_frames_f32(100000)))
+
+    ~ files: 24-bit PCM, 64-bit float, Wave64, and RF64 with metadata
+    for spec in [{"bitsPerSample": 24}, {"format": "ieee_float", "bitsPerSample": 64}, {"container": "w64"}, {"container": "rf64", "format": "ieee_float", "metadata": [{"type": "info", "key": "genre", "text": "test"}]}] do: {
+        let o = {"channels": 2, "sampleRate": 8000}
+        for k in spec do: { o[k] = spec[k] }
+        let f = Audio.WavWriter("wav_test_tmp.wav", o)
+        f.write_pcm_frames(tone)
+        println(f.finish())
+        let rr = Audio.Wav("wav_test_tmp.wav")
+        println(rr.get_container(), rr.get_format(), rr.get_bits_per_sample(), rr.get_length_in_pcm_frames(), close(rr.read_pcm_frames_f32(800), tone), rr.get_metadata())
+    }
+
+    ~ a writer that is never finished completes its file when it goes
+    let g = Audio.WavWriter("wav_test_tmp.wav", {"channels": 1, "sampleRate": 8000})
+    g.write_raw([0, 64, 0, 192])
+    g = None
+    let gr = Audio.Wav("wav_test_tmp.wav", {"sequential": true})
+    println(gr.get_length_in_pcm_frames(), gr.read_pcm_frames_s16(2), Audio.Decoder("wav_test_tmp.wav").read_pcm_frames(2))
+
+    try: { Audio.Wav("no_such_file.wav") } catch Error as e do: { println(e.message) }
+    try: { Audio.Wav([1, 2, 3]) } catch Error as e do: { println(e.message) }
+    try: { Audio.WavWriter(None, {"channels": 1, "sampleRate": 8000, "bitsPerSample": 12}) } catch Error as e do: { println(e.message) }
+    try: { Audio.WavWriter(None, {"channels": 1, "sampleRate": 8000, "container": "rifx"}) } catch Error as e do: { println(e.message) }
+    try: { Audio.WavWriter(None, {"channels": 1, "sampleRate": 8000, "container": "w64", "metadata": [{"type": "info", "key": "genre"}]}) } catch Error as e do: { println(e.message) }
+    try: { Audio.WavWriter(None, {"channels": 1, "sampleRate": 8000, "metadata": [{"type": "info", "key": "mood"}]}) } catch Error as e do: { println(e.message) }
+    try: { Audio.WavWriter(None, {"channels": 1, "sampleRate": 8000, "metadata": [{"type": "cue", "colour": 1}]}) } catch Error as e do: { println(e.message) }
+    try: { Audio.WavWriter(None, {"channels": 1, "sampleRate": 8000, "format": "alaw"}).write_pcm_frames([0.0]) } catch Error as e do: { println(e.message) }
+}

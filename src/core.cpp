@@ -55,6 +55,12 @@ Opts::Opts(Args &a, size_t i, const std::string &f) : fn(f), l(a.line), c(a.col)
 		for (const auto &e : static_cast<DictObject *>(a.v(i).ref.get())->items)
 			kv[e.first.type == ValueType::STRING ? e.first.asString() : ""] = e.second;
 }
+Opts::Opts(const Value &d, const std::string &f, int line, int col) : fn(f), l(line), c(col) {
+	if (d.type != ValueType::DICT)
+		throw TypeError(f + ": expected a dict", line, col);
+	for (const auto &e : static_cast<DictObject *>(d.ref.get())->items)
+		kv[e.first.type == ValueType::STRING ? e.first.asString() : ""] = e.second;
+}
 long long Opts::i(const char *k, long long def) {
 	auto it = kv.find(k);
 	if (it == kv.end())

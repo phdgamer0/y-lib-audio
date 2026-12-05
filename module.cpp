@@ -6,5 +6,8 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 	yaudio::callFn.reset(new ymmlib::Caller(m.caller()));
 	yaudio::registerEngine(m);
 	yaudio::registerSources(m);
+	yaudio::registerDevice(m);
+	yaudio::registerDsp(m);
+	yaudio::registerWav(m);
 	m.finish();
 }
