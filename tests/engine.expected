@@ -1,0 +1,46 @@
+96 true true -1 {"sampleRate" : 48000, "channels" : 1, "format" : "f32"}
+0.25
+true 20
+[1.0, 1.0, -1.0, -1.0]
+3 44100 [0.0, 0.10000000149011612, 0.20000000298023224, 0.30000001192092896] 2 1
+10 true
+[0.0, 0.10000000149011612, 9.0, 9.0, 0.4000000059604645, 0.5]
+[1.0, 3.0, 2.0, 4.0] [[1.0, 2.0], [3.0, 4.0]]
+[0, 16383, -32767] [0.0, 0.5, -1.0] [255]
+1.0 true
+8000
+8000 {"sampleRate" : 8000, "channels" : 1, "format" : "f32"} 8000
+true 10
+16000 2 16000 32000
+4001
+2 48000 false 1 0
+0.0 false
+960 true true 960
+true 0.0
+true 1.0 balance
+2.0
+0.5 true
+false
+48000 true 1 false
+true 1 true
+0 false
+true
+true 0.0
+[1.0, 2.0, 3.0] linear 10.0 [1.0, 2.0, 0.5] absolute true
+[0.0, 0.0, -1.0] true 0 0 0
+true
+true true 1 1 2
+true 0.5 started
+3
+1 2
+Audio: output bus 5 is out of range (there are 1)
+true 1.0
+instance
+instance Audio.Decoder: Resource does not exist
+Audio.Waveform: unknown wave type 'zigzag', use "sine", "square", "triangle", "sawtooth"
+Audio.Engine: with noDevice, give "channels" and "sampleRate"
+Audio.Engine: unknown option "volum" (use sampleRate, channels, listeners, noDevice, noAutoStart, periodFrames, periodMilliseconds, volume)
+Audio.AudioBuffer: the number of samples (3) is not a multiple of the channels (2)
+Audio: listener index 1 is out of range (the engine has 1)
+Audio.DataSource.set_next: a source cannot follow itself; use set_looping
+Audio.AudioBuffer.set_samples: the samples do not fit (the buffer has 1 frames)
