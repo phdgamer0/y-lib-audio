@@ -212,7 +212,10 @@ static void addMeta(MetaStore &st, const Value &v, int line, int col) {
 		o.done("type, midiUnityNote, fineTuneCents, gainDecibels, lowNote, highNote, lowVelocity, highVelocity");
 	} else if (type == "acid") {
 		m.type = ma_dr_wav_metadata_type_acid;
-		d.acid.flags = u32(o, "flags");
+		{
+			Value fl = o.v("flags"); // one int or a list of AcidFlag members
+			d.acid.flags = (ma_uint32)flagsOf(fl, fn + " \"flags\"", line, col);
+		}
 		d.acid.midiUnityNote = (ma_uint16)u32(o, "midiUnityNote", 0xFFFF);
 		d.acid.numBeats = u32(o, "numBeats");
 		d.acid.meterDenominator = (ma_uint16)u32(o, "meterDenominator", 0xFFFF);
@@ -378,6 +381,9 @@ static WriterSpec writerSpec(Opts &o, Args &a) {
 static const char *WRITER_OPTIONS = "options: \"channels\" and \"sampleRate\" (required), \"format\": \"pcm\" (default), \"ieee_float\", \"alaw\" or \"mulaw\"; \"bitsPerSample\": 8, 16 (default for pcm), 24, 32 (default for ieee_float) or 64; \"container\": \"riff\" (default), \"w64\" or \"rf64\"; \"metadata\": a list of dicts as Wav.get_metadata() returns them (riff and rf64 only).";
 
 void registerWav(Module &m) {
+	m.enumeration("AcidFlag", "Flags of the ACID chunk (\"flags\" of an \"acid\" metadata dict): a list of members, or their ints ORed with ||.",
+	              {{"ONE_SHOT", ma_dr_wav_acid_flag_one_shot}, {"ROOT_NOTE_SET", ma_dr_wav_acid_flag_root_note_set}, {"STRETCH", ma_dr_wav_acid_flag_stretch},
+	               {"DISK_BASED", ma_dr_wav_acid_flag_disk_based}, {"ACIDIZER", ma_dr_wav_acid_flag_acidizer}});
 	Class &W = m.cls("Wav", "A WAV file read with every detail dr_wav offers: RIFF, RIFX, Wave64, RF64 and AIFF containers; PCM, IEEE float, A-law, mu-law, MS ADPCM and IMA ADPCM; raw bytes; and every metadata chunk. The file closes when the object goes.");
 	W.resource(releaseRes);
 	W.ctor({{"source", "str | list[int]"}, {"options?", "dict"}}, "source: a path, or the bytes of a WAV file. options: \"metadata\": false skips reading metadata (default true); \"sequential\": true reads straight through without seeking (no metadata then).", [](Args &a) -> void * {

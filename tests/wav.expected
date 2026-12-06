@@ -6,7 +6,7 @@ Audio.WavWriter.write_pcm_frames: the writer is finished
 cue 2 400 data
 smpl 69 pingpong 399
 inst 60 80 -3
-acid 4 120.0
+acid 4 120.0 5
 bext made by the test y-- 2026-12-06 48000 64
 unknown abcd top_level [1, 2, 3, 4]
 info title A test tone

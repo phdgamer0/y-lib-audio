@@ -20,7 +20,7 @@ define function main(): {
         {"type": "region", "cuePointId": 1, "sampleLength": 300, "text": "intro"},
         {"type": "smpl", "midiUnityNote": 69, "samplePeriodNanoseconds": 125000, "loops": [{"cuePointId": 1, "type": "pingpong", "firstSampleOffset": 100, "lastSampleOffset": 399}]},
         {"type": "inst", "midiUnityNote": 69, "lowNote": 60, "highNote": 80, "lowVelocity": 1, "highVelocity": 127, "gainDecibels": -3},
-        {"type": "acid", "flags": 1, "midiUnityNote": 69, "numBeats": 4, "meterDenominator": 4, "meterNumerator": 4, "tempo": 120.0},
+        {"type": "acid", "flags": [Audio.AcidFlag.ONE_SHOT, Audio.AcidFlag.STRETCH], "midiUnityNote": 69, "numBeats": 4, "meterDenominator": 4, "meterNumerator": 4, "tempo": 120.0},
         {"type": "bext", "description": "made by the test", "originatorName": "y--", "originationDate": "2026-12-06", "originationTime": "12:00:00", "timeReference": 48000, "version": 1},
         {"type": "unknown", "id": "abcd", "data": [1, 2, 3, 4]}
     ]
@@ -44,7 +44,7 @@ define function main(): {
         if t === "region": { println(t, m["sampleLength"], m["purposeId"], m["text"]) }
         if t === "smpl": { println(t, m["midiUnityNote"], m["loops"][0]["type"], m["loops"][0]["lastSampleOffset"]) }
         if t === "inst": { println(t, m["lowNote"], m["highNote"], m["gainDecibels"]) }
-        if t === "acid": { println(t, m["numBeats"], m["tempo"]) }
+        if t === "acid": { println(t, m["numBeats"], m["tempo"], m["flags"]) }
         if t === "bext": { println(t, m["description"], m["originatorName"], m["originationDate"], m["timeReference"], length(m["umid"])) }
         if t === "unknown": { println(t, m["id"], m["location"], m["data"]) }
     }

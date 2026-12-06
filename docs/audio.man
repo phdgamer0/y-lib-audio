@@ -55,6 +55,10 @@ The size in bytes of a WAV file with this many frames. options: "channels" and "
 .B Audio.wav_version_string() \-> str
 .PP
 The version of dr_wav inside miniaudio.
+.SH ENUM
+.B Audio.AcidFlag
+.PP
+Flags of the ACID chunk ("flags" of an "acid" metadata dict): a list of members, or their ints ORed with ||. Members: ONE_SHOT = 1, ROOT_NOTE_SET = 2, STRETCH = 4, DISK_BASED = 8, ACIDIZER = 16
 .SH CLASS
 .B Audio.Engine
 .PP
