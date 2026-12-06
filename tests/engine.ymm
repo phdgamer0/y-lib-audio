@@ -16,33 +16,33 @@ define function onEnd(): {
 
 define function sources(): {
     ~ a generator read directly: a 1000 Hz sine at 48000 Hz repeats every 48 samples
-    let w = Audio.Waveform("sine", 0.5, 1000.0, {"channels": 1, "sampleRate": 48000})
+    let w = Audio.Waveform(Audio.WaveformType.SINE, 0.5, 1000.0, {"channels": 1, "sample_rate": 48000})
     let s = w.read_pcm_frames(96)
-    println(length(s), peak(s) > 0.49 and peak(s) <= 0.5, (s[0] - s[48]) < 0.0001 and (s[0] - s[48]) > -0.0001, w.get_length_in_pcm_frames(), w.get_data_format())
-    w.set_type("square")
+    println(length(s), peak(s) > 0.49 and peak(s) <= 0.5, (s[0] - s[48]) < 0.0001 and (s[0] - s[48]) > -0.0001, w.get_length_in_pcm_frames(), w.get_data_format(), w.get_data_format()["format"] === Audio.Format.F32)
+    w.set_type(Audio.WaveformType.SQUARE)
     w.set_amplitude(0.25)
     println(peak(w.read_pcm_frames(48)))
-    let n = Audio.Noise("white", 1.0, {"channels": 2, "seed": 7})
-    let n2 = Audio.Noise("white", 1.0, {"channels": 2, "seed": 7})
+    let n = Audio.Noise(Audio.NoiseType.WHITE, 1.0, {"channels": 2, "seed": 7})
+    let n2 = Audio.Noise(Audio.NoiseType.WHITE, 1.0, {"channels": 2, "seed": 7})
     println(n.read_pcm_frames(4) === n2.read_pcm_frames(4), length(n.read_pcm_frames(10)))
-    let p = Audio.PulseWave(0.25, 1.0, 100.0, {"channels": 1, "sampleRate": 400})
+    let p = Audio.PulseWave(0.25, 1.0, 100.0, {"channels": 1, "sample_rate": 400})
     println(p.read_pcm_frames(4))
 
     ~ a buffer: read, seek, loop, range
     let b = Audio.AudioBuffer([0.0, 0.1, 0.2, 0.3, 0.4, 0.5], 2, 44100)
-    println(b.get_length_in_pcm_frames(), b.get_data_format()["sampleRate"], b.read_pcm_frames(2), b.get_cursor_in_pcm_frames(), b.get_available_frames())
+    println(b.get_length_in_pcm_frames(), b.get_data_format()["sample_rate"], b.read_pcm_frames(2), b.get_cursor_in_pcm_frames(), b.get_available_frames())
     b.seek_to_pcm_frame(0)
     b.set_looping(true)
     println(length(b.read_pcm_frames(5)), b.is_looping())
     b.set_samples([9.0, 9.0], 1)
     println(b.get_samples())
     println(Audio.interleave([[1.0, 2.0], [3.0, 4.0]]), Audio.deinterleave([1.0, 3.0, 2.0, 4.0], 2))
-    println(Audio.to_integer_samples([0.0, 0.5, -1.0], "s16"), Audio.from_integer_samples([0, 16384, -32768], "s16"), Audio.to_integer_samples([1.0], "u8"))
+    println(Audio.to_integer_samples([0.0, 0.5, -1.0], Audio.Format.S16), Audio.from_integer_samples([0, 16384, -32768], Audio.Format.S16), Audio.to_integer_samples([1.0], Audio.Format.U8))
     println(Audio.volume_db_to_linear(0.0), (Audio.volume_linear_to_db(0.5) + 6.02) < 0.01)
 
     ~ write a WAV file and read it back two ways
-    let tone = Audio.Waveform("sine", 0.8, 440.0, {"channels": 1, "sampleRate": 8000})
-    let enc = Audio.Encoder("tone.wav", {"channels": 1, "sampleRate": 8000, "format": "s16"})
+    let tone = Audio.Waveform(Audio.WaveformType.SINE, 0.8, 440.0, {"channels": 1, "sample_rate": 8000})
+    let enc = Audio.Encoder("tone.wav", {"channels": 1, "sample_rate": 8000, "format": Audio.Format.S16})
     println(enc.write_pcm_frames(tone.read_pcm_frames(8000)))
     enc.close()
     let d = Audio.Decoder("tone.wav")
@@ -50,17 +50,17 @@ define function sources(): {
     let first = d.read_pcm_frames(10)
     d.seek_to_pcm_frame(0)
     println(first === d.read_pcm_frames(10), d.get_cursor_in_pcm_frames())
-    let whole = Audio.decode_file("tone.wav", {"channels": 2, "sampleRate": 16000})
-    println(whole["frames"], whole["channels"], whole["sampleRate"], length(whole["samples"]))
-    let half = Audio.Decoder("tone.wav", {"sampleRate": 4000})
+    let whole = Audio.Decoder.decode_file("tone.wav", {"channels": 2, "sample_rate": 16000})
+    println(whole["frames"], whole["channels"], whole["sample_rate"], length(whole["samples"]))
+    let half = Audio.Decoder("tone.wav", {"sample_rate": 4000})
     println(half.get_length_in_pcm_frames())
 }
 
 define function engine(): {
-    let e = Audio.Engine({"noDevice": true, "channels": 2, "sampleRate": 48000})
+    let e = Audio.Engine({"no_device": true, "channels": 2, "sample_rate": 48000})
     println(e.get_channels(), e.get_sample_rate(), e.has_device(), e.get_listener_count(), e.get_time_in_pcm_frames())
-    let w = Audio.Waveform("sine", 1.0, 500.0, {"channels": 1, "sampleRate": 48000})
-    let s = Audio.Sound(e, w, {"noSpatialization": true})
+    let w = Audio.Waveform(Audio.WaveformType.SINE, 1.0, 500.0, {"channels": 1, "sample_rate": 48000})
+    let s = Audio.Sound(e, w, None, Audio.SoundFlag.NO_SPATIALIZATION)
     println(peak(e.read_pcm_frames(480)), s.is_playing())
     s.start()
     let out = e.read_pcm_frames(480)
@@ -73,7 +73,7 @@ define function engine(): {
     let panned = e.read_pcm_frames(960)
     let left = Audio.deinterleave(panned, 2)[0]
     let right = Audio.deinterleave(panned, 2)[1]
-    println(peak(right) > peak(left), s.get_pan(), s.get_pan_mode())
+    println(peak(right) > peak(left), s.get_pan(), s.get_pan_mode() === Audio.PanMode.BALANCE)
     s.set_pitch(2.0)
     println(s.get_pitch())
     e.set_volume(0.5)
@@ -82,7 +82,7 @@ define function engine(): {
     println(s.is_playing())
 
     ~ a sound from a file, its length and an end callback
-    let f = Audio.Sound(e, "tone.wav", {"decode": true, "noSpatialization": true})
+    let f = Audio.Sound(e, "tone.wav", None, Audio.SoundFlag.DECODE, Audio.SoundFlag.NO_SPATIALIZATION)
     f.set_end_callback(onEnd)
     println(f.get_length_in_pcm_frames(), (f.get_length_in_seconds() - 1.0) < 0.01, f.get_data_format()["channels"], f.at_end())
     f.start()
@@ -98,17 +98,17 @@ define function engine(): {
 
     ~ groups, 3D and listeners
     let group = Audio.SoundGroup(e)
-    let inGroup = Audio.Sound(e, Audio.Waveform("sine", 1.0, 300.0, {"channels": 1}), {"group": group})
+    let inGroup = Audio.Sound(e, Audio.Waveform(Audio.WaveformType.SINE, 1.0, 300.0, {"channels": 1}), group)
     inGroup.start()
     group.set_volume(0.0)
     e.read_pcm_frames(480)
     println(peak(e.read_pcm_frames(480)) < 0.001, group.get_volume())
     inGroup.set_position(1.0, 2.0, 3.0)
-    inGroup.set_attenuation_model("linear")
+    inGroup.set_attenuation_model(Audio.AttenuationModel.LINEAR)
     inGroup.set_min_distance(1.0)
     inGroup.set_max_distance(10.0)
     inGroup.set_cone(1.0, 2.0, 0.5)
-    println(inGroup.get_position(), inGroup.get_attenuation_model(), inGroup.get_max_distance(), inGroup.get_cone(), inGroup.get_positioning(), inGroup.is_spatialization_enabled())
+    println(inGroup.get_position(), inGroup.get_attenuation_model() === Audio.AttenuationModel.LINEAR, inGroup.get_max_distance(), inGroup.get_cone(), inGroup.get_positioning() === Audio.Positioning.ABSOLUTE, inGroup.is_spatialization_enabled())
     e.listener_set_position(0, 0.0, 0.0, -1.0)
     println(e.listener_get_position(0), e.listener_is_enabled(0), e.find_closest_listener(0.0, 0.0, 0.0), inGroup.get_listener_index(), inGroup.get_pinned_listener_index())
     inGroup.set_fade_in_pcm_frames(0.0, 1.0, 1000)
@@ -117,7 +117,7 @@ define function engine(): {
 
     ~ an effect node between a sound and the output
     let lpf = Audio.LpfNode(e, 2, 200.0, 4)
-    let bright = Audio.Sound(e, Audio.Waveform("square", 0.5, 4000.0, {"channels": 2}), {"noSpatialization": true})
+    let bright = Audio.Sound(e, Audio.Waveform(Audio.WaveformType.SQUARE, 0.5, 4000.0, {"channels": 2}), None, Audio.SoundFlag.NO_SPATIALIZATION)
     group.set_volume(0.0)
     bright.start()
     let direct = peak(e.read_pcm_frames(2400))
@@ -128,7 +128,7 @@ define function engine(): {
     lpf.reinit(8000.0)
     let echo = Audio.DelayNode(e, 2, 4800, 0.5)
     echo.set_wet(0.7)
-    println(echo.get_wet() > 0.69, echo.get_decay(), echo.get_state())
+    println(echo.get_wet() > 0.69, echo.get_decay(), echo.get_state() === Audio.NodeState.STARTED)
     let split = Audio.SplitterNode(e, 2, 3)
     println(split.get_output_bus_count())
     let end = e.get_endpoint()
@@ -143,11 +143,11 @@ define function engine(): {
 
 define function errors(): {
     try: { Audio.Decoder("missing.wav") } catch Error as e do: { println(typeof(e), e.message) }
-    try: { Audio.Waveform("zigzag", 1.0, 1.0) } catch Error as e do: { println(e.message) }
-    try: { Audio.Engine({"noDevice": true}) } catch Error as e do: { println(e.message) }
-    try: { Audio.Engine({"noDevice": true, "channels": 1, "sampleRate": 8000, "volum": 1}) } catch Error as e do: { println(e.message) }
+    try: { Audio.Waveform(99, 1.0, 1.0) } catch Error as e do: { println(e.message) }
+    try: { Audio.Engine({"no_device": true}) } catch Error as e do: { println(e.message) }
+    try: { Audio.Engine({"no_device": true, "channels": 1, "sample_rate": 8000, "volum": 1}) } catch Error as e do: { println(e.message) }
     try: { Audio.AudioBuffer([1.0, 2.0, 3.0], 2) } catch Error as e do: { println(e.message) }
-    let e2 = Audio.Engine({"noDevice": true, "channels": 1, "sampleRate": 8000})
+    let e2 = Audio.Engine({"no_device": true, "channels": 1, "sample_rate": 8000})
     try: { e2.listener_get_position(1) } catch Error as e do: { println(e.message) }
     let b = Audio.AudioBuffer([1.0], 1)
     try: { b.set_next(b) } catch Error as e do: { println(e.message) }

@@ -11,16 +11,20 @@
 constexpr size_t MA_DR_WAV_BEXT_DESCRIPTION_BYTES = 256, MA_DR_WAV_BEXT_ORIGINATOR_NAME_BYTES = 32, MA_DR_WAV_BEXT_ORIGINATOR_REF_BYTES = 32, MA_DR_WAV_BEXT_UMID_BYTES = 64;
 
 namespace yaudio {
-static const std::vector<std::pair<const char *, ma_dr_wav_container>> CONTAINERS{{"riff", ma_dr_wav_container_riff}, {"rifx", ma_dr_wav_container_rifx}, {"w64", ma_dr_wav_container_w64}, {"rf64", ma_dr_wav_container_rf64}, {"aiff", ma_dr_wav_container_aiff}};
-static const std::vector<std::pair<const char *, int>> FORMATS{{"pcm", MA_DR_WAVE_FORMAT_PCM}, {"adpcm", MA_DR_WAVE_FORMAT_ADPCM}, {"ieee_float", MA_DR_WAVE_FORMAT_IEEE_FLOAT}, {"alaw", MA_DR_WAVE_FORMAT_ALAW}, {"mulaw", MA_DR_WAVE_FORMAT_MULAW}, {"dvi_adpcm", MA_DR_WAVE_FORMAT_DVI_ADPCM}};
-static const std::vector<std::pair<const char *, ma_dr_wav_metadata_type>> INFO{
+static const EnumTable<ma_dr_wav_container> CONTAINERS{{"riff", ma_dr_wav_container_riff}, {"rifx", ma_dr_wav_container_rifx}, {"w64", ma_dr_wav_container_w64}, {"rf64", ma_dr_wav_container_rf64}, {"aiff", ma_dr_wav_container_aiff}};
+static const EnumTable<int> WAV_FORMATS{{"pcm", MA_DR_WAVE_FORMAT_PCM}, {"adpcm", MA_DR_WAVE_FORMAT_ADPCM}, {"ieee_float", MA_DR_WAVE_FORMAT_IEEE_FLOAT}, {"alaw", MA_DR_WAVE_FORMAT_ALAW}, {"mulaw", MA_DR_WAVE_FORMAT_MULAW}, {"dvi_adpcm", MA_DR_WAVE_FORMAT_DVI_ADPCM}};
+static const EnumTable<ma_dr_wav_metadata_type> INFO{
 	{"software", ma_dr_wav_metadata_type_list_info_software}, {"copyright", ma_dr_wav_metadata_type_list_info_copyright}, {"title", ma_dr_wav_metadata_type_list_info_title},
 	{"artist", ma_dr_wav_metadata_type_list_info_artist}, {"comment", ma_dr_wav_metadata_type_list_info_comment}, {"date", ma_dr_wav_metadata_type_list_info_date},
 	{"genre", ma_dr_wav_metadata_type_list_info_genre}, {"album", ma_dr_wav_metadata_type_list_info_album}, {"tracknumber", ma_dr_wav_metadata_type_list_info_tracknumber},
 	{"location", ma_dr_wav_metadata_type_list_info_location}, {"organization", ma_dr_wav_metadata_type_list_info_organization}, {"keywords", ma_dr_wav_metadata_type_list_info_keywords},
 	{"medium", ma_dr_wav_metadata_type_list_info_medium}, {"description", ma_dr_wav_metadata_type_list_info_description}};
-static const std::vector<std::pair<const char *, ma_dr_wav_smpl_loop_type>> LOOPS{{"forward", ma_dr_wav_smpl_loop_type_forward}, {"pingpong", ma_dr_wav_smpl_loop_type_pingpong}, {"backward", ma_dr_wav_smpl_loop_type_backward}};
-static const std::vector<std::pair<const char *, ma_dr_wav_metadata_location>> LOCATIONS{{"top_level", ma_dr_wav_metadata_location_top_level}, {"info_list", ma_dr_wav_metadata_location_inside_info_list}, {"adtl_list", ma_dr_wav_metadata_location_inside_adtl_list}};
+static const EnumTable<ma_dr_wav_smpl_loop_type> LOOPS{{"forward", ma_dr_wav_smpl_loop_type_forward}, {"pingpong", ma_dr_wav_smpl_loop_type_pingpong}, {"backward", ma_dr_wav_smpl_loop_type_backward}};
+static const EnumTable<ma_dr_wav_metadata_location> LOCATIONS{{"top_level", ma_dr_wav_metadata_location_top_level}, {"info_list", ma_dr_wav_metadata_location_inside_info_list}, {"adtl_list", ma_dr_wav_metadata_location_inside_adtl_list}};
+
+// the "type" of a metadata dict
+enum MetaKind { MT_CUE = 1, MT_SMPL, MT_INST, MT_ACID, MT_BEXT, MT_LABEL, MT_NOTE, MT_REGION, MT_INFO, MT_UNKNOWN };
+static const EnumTable<MetaKind> KINDS{{"cue", MT_CUE}, {"smpl", MT_SMPL}, {"inst", MT_INST}, {"acid", MT_ACID}, {"bext", MT_BEXT}, {"label", MT_LABEL}, {"note", MT_NOTE}, {"region", MT_REGION}, {"info", MT_INFO}, {"unknown", MT_UNKNOWN}};
 
 static Value I(long long v) { return Value::Int(v); }
 static Value S(const char *p, size_t max) { return Value::String(p ? std::string(p, strnlen(p, max)) : std::string()); }
@@ -35,43 +39,42 @@ static Value metaValue(const ma_dr_wav_metadata &m) {
 		std::vector<Value> pts;
 		for (ma_uint32 i = 0; i < d.cue.cuePointCount; i++) {
 			const auto &p = d.cue.pCuePoints[i];
-			pts.push_back(dictOf({{"id", I(p.id)}, {"playOrderPosition", I(p.playOrderPosition)}, {"dataChunkId", Value::String(fourcc(p.dataChunkId))}, {"chunkStart", I(p.chunkStart)}, {"blockStart", I(p.blockStart)}, {"sampleOffset", I(p.sampleOffset)}}));
+			pts.push_back(dictOf({{"id", I(p.id)}, {"play_order_position", I(p.playOrderPosition)}, {"data_chunk_id", Value::String(fourcc(p.dataChunkId))}, {"chunk_start", I(p.chunkStart)}, {"block_start", I(p.blockStart)}, {"sample_offset", I(p.sampleOffset)}}));
 		}
-		return dictOf({{"type", Value::String("cue")}, {"points", Value::List(pts)}});
+		return dictOf({{"type", I(MT_CUE)}, {"points", Value::List(pts)}});
 	}
 	case ma_dr_wav_metadata_type_smpl: {
 		std::vector<Value> loops;
 		for (ma_uint32 i = 0; i < d.smpl.sampleLoopCount; i++) {
 			const auto &l = d.smpl.pLoops[i];
-			std::string t = enumName((ma_dr_wav_smpl_loop_type)l.type, LOOPS);
-			loops.push_back(dictOf({{"cuePointId", I(l.cuePointId)}, {"type", t.empty() ? I(l.type) : Value::String(t)}, {"firstSampleOffset", I(l.firstSampleOffset)}, {"lastSampleOffset", I(l.lastSampleOffset)}, {"sampleFraction", I(l.sampleFraction)}, {"playCount", I(l.playCount)}}));
+			loops.push_back(dictOf({{"cue_point_id", I(l.cuePointId)}, {"type", I(l.type)}, {"first_sample_offset", I(l.firstSampleOffset)}, {"last_sample_offset", I(l.lastSampleOffset)}, {"sample_fraction", I(l.sampleFraction)}, {"play_count", I(l.playCount)}}));
 		}
-		return dictOf({{"type", Value::String("smpl")}, {"manufacturerId", I(d.smpl.manufacturerId)}, {"productId", I(d.smpl.productId)}, {"samplePeriodNanoseconds", I(d.smpl.samplePeriodNanoseconds)}, {"midiUnityNote", I(d.smpl.midiUnityNote)}, {"midiPitchFraction", I(d.smpl.midiPitchFraction)},
-		               {"smpteFormat", I(d.smpl.smpteFormat)}, {"smpteOffset", I(d.smpl.smpteOffset)}, {"loops", Value::List(loops)}, {"samplerData", B(d.smpl.pSamplerSpecificData, d.smpl.samplerSpecificDataSizeInBytes)}});
+		return dictOf({{"type", I(MT_SMPL)}, {"manufacturer_id", I(d.smpl.manufacturerId)}, {"product_id", I(d.smpl.productId)}, {"sample_period_nanoseconds", I(d.smpl.samplePeriodNanoseconds)}, {"midi_unity_note", I(d.smpl.midiUnityNote)}, {"midi_pitch_fraction", I(d.smpl.midiPitchFraction)},
+		               {"smpte_format", I(d.smpl.smpteFormat)}, {"smpte_offset", I(d.smpl.smpteOffset)}, {"loops", Value::List(loops)}, {"sampler_data", B(d.smpl.pSamplerSpecificData, d.smpl.samplerSpecificDataSizeInBytes)}});
 	}
 	case ma_dr_wav_metadata_type_inst:
-		return dictOf({{"type", Value::String("inst")}, {"midiUnityNote", I(d.inst.midiUnityNote)}, {"fineTuneCents", I(d.inst.fineTuneCents)}, {"gainDecibels", I(d.inst.gainDecibels)}, {"lowNote", I(d.inst.lowNote)}, {"highNote", I(d.inst.highNote)}, {"lowVelocity", I(d.inst.lowVelocity)}, {"highVelocity", I(d.inst.highVelocity)}});
+		return dictOf({{"type", I(MT_INST)}, {"midi_unity_note", I(d.inst.midiUnityNote)}, {"fine_tune_cents", I(d.inst.fineTuneCents)}, {"gain_decibels", I(d.inst.gainDecibels)}, {"low_note", I(d.inst.lowNote)}, {"high_note", I(d.inst.highNote)}, {"low_velocity", I(d.inst.lowVelocity)}, {"high_velocity", I(d.inst.highVelocity)}});
 	case ma_dr_wav_metadata_type_acid:
-		return dictOf({{"type", Value::String("acid")}, {"flags", I(d.acid.flags)}, {"midiUnityNote", I(d.acid.midiUnityNote)}, {"numBeats", I(d.acid.numBeats)}, {"meterDenominator", I(d.acid.meterDenominator)}, {"meterNumerator", I(d.acid.meterNumerator)}, {"tempo", Value::Float(d.acid.tempo)}});
+		return dictOf({{"type", I(MT_ACID)}, {"flags", I(d.acid.flags)}, {"midi_unity_note", I(d.acid.midiUnityNote)}, {"num_beats", I(d.acid.numBeats)}, {"meter_denominator", I(d.acid.meterDenominator)}, {"meter_numerator", I(d.acid.meterNumerator)}, {"tempo", Value::Float(d.acid.tempo)}});
 	case ma_dr_wav_metadata_type_bext:
-		return dictOf({{"type", Value::String("bext")}, {"description", S(d.bext.pDescription, MA_DR_WAV_BEXT_DESCRIPTION_BYTES)}, {"originatorName", S(d.bext.pOriginatorName, MA_DR_WAV_BEXT_ORIGINATOR_NAME_BYTES)}, {"originatorReference", S(d.bext.pOriginatorReference, MA_DR_WAV_BEXT_ORIGINATOR_REF_BYTES)},
-		               {"originationDate", S(d.bext.pOriginationDate, 10)}, {"originationTime", S(d.bext.pOriginationTime, 8)}, {"timeReference", I((long long)d.bext.timeReference)}, {"version", I(d.bext.version)},
-		               {"codingHistory", S(d.bext.pCodingHistory, d.bext.codingHistorySize)}, {"umid", B(d.bext.pUMID, MA_DR_WAV_BEXT_UMID_BYTES)}, {"loudnessValue", I(d.bext.loudnessValue)}, {"loudnessRange", I(d.bext.loudnessRange)},
-		               {"maxTruePeakLevel", I(d.bext.maxTruePeakLevel)}, {"maxMomentaryLoudness", I(d.bext.maxMomentaryLoudness)}, {"maxShortTermLoudness", I(d.bext.maxShortTermLoudness)}});
+		return dictOf({{"type", I(MT_BEXT)}, {"description", S(d.bext.pDescription, MA_DR_WAV_BEXT_DESCRIPTION_BYTES)}, {"originator_name", S(d.bext.pOriginatorName, MA_DR_WAV_BEXT_ORIGINATOR_NAME_BYTES)}, {"originator_reference", S(d.bext.pOriginatorReference, MA_DR_WAV_BEXT_ORIGINATOR_REF_BYTES)},
+		               {"origination_date", S(d.bext.pOriginationDate, 10)}, {"origination_time", S(d.bext.pOriginationTime, 8)}, {"time_reference", I((long long)d.bext.timeReference)}, {"version", I(d.bext.version)},
+		               {"coding_history", S(d.bext.pCodingHistory, d.bext.codingHistorySize)}, {"umid", B(d.bext.pUMID, MA_DR_WAV_BEXT_UMID_BYTES)}, {"loudness_value", I(d.bext.loudnessValue)}, {"loudness_range", I(d.bext.loudnessRange)},
+		               {"max_true_peak_level", I(d.bext.maxTruePeakLevel)}, {"max_momentary_loudness", I(d.bext.maxMomentaryLoudness)}, {"max_short_term_loudness", I(d.bext.maxShortTermLoudness)}});
 	case ma_dr_wav_metadata_type_list_label:
 	case ma_dr_wav_metadata_type_list_note:
-		return dictOf({{"type", Value::String(m.type == ma_dr_wav_metadata_type_list_label ? "label" : "note")}, {"cuePointId", I(d.labelOrNote.cuePointId)}, {"text", S(d.labelOrNote.pString, d.labelOrNote.stringLength)}});
+		return dictOf({{"type", I(m.type == ma_dr_wav_metadata_type_list_label ? MT_LABEL : MT_NOTE)}, {"cue_point_id", I(d.labelOrNote.cuePointId)}, {"text", S(d.labelOrNote.pString, d.labelOrNote.stringLength)}});
 	case ma_dr_wav_metadata_type_list_labelled_cue_region: {
 		const auto &r = d.labelledCueRegion;
-		return dictOf({{"type", Value::String("region")}, {"cuePointId", I(r.cuePointId)}, {"sampleLength", I(r.sampleLength)}, {"purposeId", Value::String(fourcc(r.purposeId))}, {"country", I(r.country)}, {"language", I(r.language)}, {"dialect", I(r.dialect)}, {"codePage", I(r.codePage)}, {"text", S(r.pString, r.stringLength)}});
+		return dictOf({{"type", I(MT_REGION)}, {"cue_point_id", I(r.cuePointId)}, {"sample_length", I(r.sampleLength)}, {"purpose_id", Value::String(fourcc(r.purposeId))}, {"country", I(r.country)}, {"language", I(r.language)}, {"dialect", I(r.dialect)}, {"code_page", I(r.codePage)}, {"text", S(r.pString, r.stringLength)}});
 	}
 	case ma_dr_wav_metadata_type_unknown:
-		return dictOf({{"type", Value::String("unknown")}, {"id", Value::String(fourcc(d.unknown.id))}, {"location", Value::String(enumName(d.unknown.chunkLocation, LOCATIONS))}, {"data", B(d.unknown.pData, d.unknown.dataSizeInBytes)}});
+		return dictOf({{"type", I(MT_UNKNOWN)}, {"id", Value::String(fourcc(d.unknown.id))}, {"location", I(d.unknown.chunkLocation)}, {"data", B(d.unknown.pData, d.unknown.dataSizeInBytes)}});
 	default: {
-		std::string k = enumName(m.type, INFO);
-		if (!k.empty())
-			return dictOf({{"type", Value::String("info")}, {"key", Value::String(k)}, {"text", S(d.infoText.pString, d.infoText.stringLength)}});
-		return dictOf({{"type", Value::String("none")}});
+		for (const auto &k : INFO)
+			if (k.second == m.type)
+				return dictOf({{"type", I(MT_INFO)}, {"key", I(m.type)}, {"text", S(d.infoText.pString, d.infoText.stringLength)}});
+		return dictOf({{"type", I(0)}});
 	}
 	}
 }
@@ -95,15 +98,7 @@ struct MetaStore {
 		return (ma_uint8 *)text.back().data();
 	}
 };
-template <class E> E pick(const std::string &s, const std::vector<std::pair<const char *, E>> &names, Opts &o, const char *what) {
-	std::string all;
-	for (const auto &n : names) {
-		if (s == n.first)
-			return n.second;
-		all += std::string(all.empty() ? "" : ", ") + "\"" + n.first + "\"";
-	}
-	throw ValueError(o.fn + ": unknown " + what + " '" + s + "', use " + all, o.l, o.c);
-}
+template <class E> E pick(long long v, const EnumTable<E> &names, Opts &o, const char *what) { return enumOf(v, names, o.l, o.c, o.fn, what); }
 static ma_uint32 u32(Opts &o, const char *k, long long max = 0xFFFFFFFFLL) {
 	long long v = o.i(k, 0);
 	if (v < 0 || v > max)
@@ -148,143 +143,143 @@ static std::string fixedText(Opts &o, const char *k, size_t max) {
 static void addMeta(MetaStore &st, const Value &v, int line, int col) {
 	std::string fn = "Audio.WavWriter metadata";
 	Opts o(v, fn, line, col);
-	std::string type = o.s("type", "");
+	long long type = o.i("type", 0);
 	ma_dr_wav_metadata m;
 	memset(&m, 0, sizeof m);
 	auto &d = m.data;
-	if (type == "cue") {
+	if (type == MT_CUE) {
 		st.cues.emplace_back();
 		for (const auto &pv : listOpt(o, "points")) {
 			Opts p(pv, fn + " cue point", line, col);
 			ma_dr_wav_cue_point c;
 			memset(&c, 0, sizeof c);
 			c.id = u32(p, "id");
-			c.playOrderPosition = u32(p, "playOrderPosition");
-			id4(p, "dataChunkId", "data", c.dataChunkId);
-			c.chunkStart = u32(p, "chunkStart");
-			c.blockStart = u32(p, "blockStart");
-			c.sampleOffset = u32(p, "sampleOffset");
-			p.done("id, playOrderPosition, dataChunkId, chunkStart, blockStart, sampleOffset");
+			c.playOrderPosition = u32(p, "play_order_position");
+			id4(p, "data_chunk_id", "data", c.dataChunkId);
+			c.chunkStart = u32(p, "chunk_start");
+			c.blockStart = u32(p, "block_start");
+			c.sampleOffset = u32(p, "sample_offset");
+			p.done("id, play_order_position, data_chunk_id, chunk_start, block_start, sample_offset");
 			st.cues.back().push_back(c);
 		}
 		m.type = ma_dr_wav_metadata_type_cue;
 		d.cue.cuePointCount = (ma_uint32)st.cues.back().size();
 		d.cue.pCuePoints = st.cues.back().data();
 		o.done("type, points");
-	} else if (type == "smpl") {
+	} else if (type == MT_SMPL) {
 		m.type = ma_dr_wav_metadata_type_smpl;
-		d.smpl.manufacturerId = u32(o, "manufacturerId");
-		d.smpl.productId = u32(o, "productId");
-		d.smpl.samplePeriodNanoseconds = u32(o, "samplePeriodNanoseconds");
-		d.smpl.midiUnityNote = u32(o, "midiUnityNote");
-		d.smpl.midiPitchFraction = u32(o, "midiPitchFraction");
-		d.smpl.smpteFormat = u32(o, "smpteFormat");
-		d.smpl.smpteOffset = u32(o, "smpteOffset");
+		d.smpl.manufacturerId = u32(o, "manufacturer_id");
+		d.smpl.productId = u32(o, "product_id");
+		d.smpl.samplePeriodNanoseconds = u32(o, "sample_period_nanoseconds");
+		d.smpl.midiUnityNote = u32(o, "midi_unity_note");
+		d.smpl.midiPitchFraction = u32(o, "midi_pitch_fraction");
+		d.smpl.smpteFormat = u32(o, "smpte_format");
+		d.smpl.smpteOffset = u32(o, "smpte_offset");
 		st.loops.emplace_back();
 		for (const auto &lv : listOpt(o, "loops")) {
 			Opts p(lv, fn + " loop", line, col);
 			ma_dr_wav_smpl_loop l;
 			memset(&l, 0, sizeof l);
-			l.cuePointId = u32(p, "cuePointId");
-			l.type = pick(p.s("type", "forward"), LOOPS, p, "loop type");
-			l.firstSampleOffset = u32(p, "firstSampleOffset");
-			l.lastSampleOffset = u32(p, "lastSampleOffset");
-			l.sampleFraction = u32(p, "sampleFraction");
-			l.playCount = u32(p, "playCount");
-			p.done("cuePointId, type, firstSampleOffset, lastSampleOffset, sampleFraction, playCount");
+			l.cuePointId = u32(p, "cue_point_id");
+			l.type = pick(p.i("type", ma_dr_wav_smpl_loop_type_forward), LOOPS, p, "loop type");
+			l.firstSampleOffset = u32(p, "first_sample_offset");
+			l.lastSampleOffset = u32(p, "last_sample_offset");
+			l.sampleFraction = u32(p, "sample_fraction");
+			l.playCount = u32(p, "play_count");
+			p.done("cue_point_id, type, first_sample_offset, last_sample_offset, sample_fraction, play_count");
 			st.loops.back().push_back(l);
 		}
 		d.smpl.sampleLoopCount = (ma_uint32)st.loops.back().size();
 		d.smpl.pLoops = st.loops.back().data();
-		std::string sd = blob(o, "samplerData");
+		std::string sd = blob(o, "sampler_data");
 		d.smpl.samplerSpecificDataSizeInBytes = (ma_uint32)sd.size();
 		d.smpl.pSamplerSpecificData = sd.empty() ? nullptr : st.bytes(sd);
-		o.done("type, manufacturerId, productId, samplePeriodNanoseconds, midiUnityNote, midiPitchFraction, smpteFormat, smpteOffset, loops, samplerData");
-	} else if (type == "inst") {
+		o.done("type, manufacturer_id, product_id, sample_period_nanoseconds, midi_unity_note, midi_pitch_fraction, smpte_format, smpte_offset, loops, sampler_data");
+	} else if (type == MT_INST) {
 		m.type = ma_dr_wav_metadata_type_inst;
-		d.inst.midiUnityNote = s8(o, "midiUnityNote");
-		d.inst.fineTuneCents = s8(o, "fineTuneCents");
-		d.inst.gainDecibels = s8(o, "gainDecibels");
-		d.inst.lowNote = s8(o, "lowNote");
-		d.inst.highNote = s8(o, "highNote");
-		d.inst.lowVelocity = s8(o, "lowVelocity");
-		d.inst.highVelocity = s8(o, "highVelocity");
-		o.done("type, midiUnityNote, fineTuneCents, gainDecibels, lowNote, highNote, lowVelocity, highVelocity");
-	} else if (type == "acid") {
+		d.inst.midiUnityNote = s8(o, "midi_unity_note");
+		d.inst.fineTuneCents = s8(o, "fine_tune_cents");
+		d.inst.gainDecibels = s8(o, "gain_decibels");
+		d.inst.lowNote = s8(o, "low_note");
+		d.inst.highNote = s8(o, "high_note");
+		d.inst.lowVelocity = s8(o, "low_velocity");
+		d.inst.highVelocity = s8(o, "high_velocity");
+		o.done("type, midi_unity_note, fine_tune_cents, gain_decibels, low_note, high_note, low_velocity, high_velocity");
+	} else if (type == MT_ACID) {
 		m.type = ma_dr_wav_metadata_type_acid;
 		{
 			Value fl = o.v("flags"); // one int or a list of AcidFlag members
 			d.acid.flags = (ma_uint32)flagsOf(fl, fn + " \"flags\"", line, col);
 		}
-		d.acid.midiUnityNote = (ma_uint16)u32(o, "midiUnityNote", 0xFFFF);
-		d.acid.numBeats = u32(o, "numBeats");
-		d.acid.meterDenominator = (ma_uint16)u32(o, "meterDenominator", 0xFFFF);
-		d.acid.meterNumerator = (ma_uint16)u32(o, "meterNumerator", 0xFFFF);
+		d.acid.midiUnityNote = (ma_uint16)u32(o, "midi_unity_note", 0xFFFF);
+		d.acid.numBeats = u32(o, "num_beats");
+		d.acid.meterDenominator = (ma_uint16)u32(o, "meter_denominator", 0xFFFF);
+		d.acid.meterNumerator = (ma_uint16)u32(o, "meter_numerator", 0xFFFF);
 		d.acid.tempo = (float)o.f("tempo", 0);
-		o.done("type, flags, midiUnityNote, numBeats, meterDenominator, meterNumerator, tempo");
-	} else if (type == "bext") {
+		o.done("type, flags, midi_unity_note, num_beats, meter_denominator, meter_numerator, tempo");
+	} else if (type == MT_BEXT) {
 		m.type = ma_dr_wav_metadata_type_bext;
 		d.bext.pDescription = st.str(fixedText(o, "description", MA_DR_WAV_BEXT_DESCRIPTION_BYTES));
-		d.bext.pOriginatorName = st.str(fixedText(o, "originatorName", MA_DR_WAV_BEXT_ORIGINATOR_NAME_BYTES));
-		d.bext.pOriginatorReference = st.str(fixedText(o, "originatorReference", MA_DR_WAV_BEXT_ORIGINATOR_REF_BYTES));
-		std::string date = fixedText(o, "originationDate", 10), time = fixedText(o, "originationTime", 8);
+		d.bext.pOriginatorName = st.str(fixedText(o, "originator_name", MA_DR_WAV_BEXT_ORIGINATOR_NAME_BYTES));
+		d.bext.pOriginatorReference = st.str(fixedText(o, "originator_reference", MA_DR_WAV_BEXT_ORIGINATOR_REF_BYTES));
+		std::string date = fixedText(o, "origination_date", 10), time = fixedText(o, "origination_time", 8);
 		memcpy(d.bext.pOriginationDate, date.data(), date.size());
 		memcpy(d.bext.pOriginationTime, time.data(), time.size());
-		long long tr = o.i("timeReference", 0);
+		long long tr = o.i("time_reference", 0);
 		if (tr < 0)
-			throw ValueError(fn + ": \"timeReference\" must not be negative", line, col);
+			throw ValueError(fn + ": \"time_reference\" must not be negative", line, col);
 		d.bext.timeReference = (ma_uint64)tr;
 		d.bext.version = (ma_uint16)u32(o, "version", 0xFFFF);
-		std::string ch = o.s("codingHistory", "");
+		std::string ch = o.s("coding_history", "");
 		d.bext.codingHistorySize = (ma_uint32)ch.size();
 		d.bext.pCodingHistory = ch.empty() ? nullptr : st.str(ch);
 		std::string umid = blob(o, "umid");
 		if (umid.size() > MA_DR_WAV_BEXT_UMID_BYTES)
 			throw ValueError(fn + ": \"umid\" has at most 64 bytes", line, col);
 		d.bext.pUMID = st.bytes(umid, MA_DR_WAV_BEXT_UMID_BYTES);
-		d.bext.loudnessValue = (ma_uint16)u32(o, "loudnessValue", 0xFFFF);
-		d.bext.loudnessRange = (ma_uint16)u32(o, "loudnessRange", 0xFFFF);
-		d.bext.maxTruePeakLevel = (ma_uint16)u32(o, "maxTruePeakLevel", 0xFFFF);
-		d.bext.maxMomentaryLoudness = (ma_uint16)u32(o, "maxMomentaryLoudness", 0xFFFF);
-		d.bext.maxShortTermLoudness = (ma_uint16)u32(o, "maxShortTermLoudness", 0xFFFF);
-		o.done("type, description, originatorName, originatorReference, originationDate, originationTime, timeReference, version, codingHistory, umid, loudnessValue, loudnessRange, maxTruePeakLevel, maxMomentaryLoudness, maxShortTermLoudness");
-	} else if (type == "label" || type == "note") {
-		m.type = type == "label" ? ma_dr_wav_metadata_type_list_label : ma_dr_wav_metadata_type_list_note;
-		d.labelOrNote.cuePointId = u32(o, "cuePointId");
+		d.bext.loudnessValue = (ma_uint16)u32(o, "loudness_value", 0xFFFF);
+		d.bext.loudnessRange = (ma_uint16)u32(o, "loudness_range", 0xFFFF);
+		d.bext.maxTruePeakLevel = (ma_uint16)u32(o, "max_true_peak_level", 0xFFFF);
+		d.bext.maxMomentaryLoudness = (ma_uint16)u32(o, "max_momentary_loudness", 0xFFFF);
+		d.bext.maxShortTermLoudness = (ma_uint16)u32(o, "max_short_term_loudness", 0xFFFF);
+		o.done("type, description, originator_name, originator_reference, origination_date, origination_time, time_reference, version, coding_history, umid, loudness_value, loudness_range, max_true_peak_level, max_momentary_loudness, max_short_term_loudness");
+	} else if (type == MT_LABEL || type == MT_NOTE) {
+		m.type = type == MT_LABEL ? ma_dr_wav_metadata_type_list_label : ma_dr_wav_metadata_type_list_note;
+		d.labelOrNote.cuePointId = u32(o, "cue_point_id");
 		std::string t = o.s("text", "");
 		d.labelOrNote.stringLength = (ma_uint32)t.size();
 		d.labelOrNote.pString = st.str(t);
-		o.done("type, cuePointId, text");
-	} else if (type == "region") {
+		o.done("type, cue_point_id, text");
+	} else if (type == MT_REGION) {
 		m.type = ma_dr_wav_metadata_type_list_labelled_cue_region;
 		auto &r = d.labelledCueRegion;
-		r.cuePointId = u32(o, "cuePointId");
-		r.sampleLength = u32(o, "sampleLength");
-		id4(o, "purposeId", "rgn ", r.purposeId);
+		r.cuePointId = u32(o, "cue_point_id");
+		r.sampleLength = u32(o, "sample_length");
+		id4(o, "purpose_id", "rgn ", r.purposeId);
 		r.country = (ma_uint16)u32(o, "country", 0xFFFF);
 		r.language = (ma_uint16)u32(o, "language", 0xFFFF);
 		r.dialect = (ma_uint16)u32(o, "dialect", 0xFFFF);
-		r.codePage = (ma_uint16)u32(o, "codePage", 0xFFFF);
+		r.codePage = (ma_uint16)u32(o, "code_page", 0xFFFF);
 		std::string t = o.s("text", "");
 		r.stringLength = (ma_uint32)t.size();
 		r.pString = st.str(t);
-		o.done("type, cuePointId, sampleLength, purposeId, country, language, dialect, codePage, text");
-	} else if (type == "info") {
-		m.type = pick(o.s("key", ""), INFO, o, "info key");
+		o.done("type, cue_point_id, sample_length, purpose_id, country, language, dialect, code_page, text");
+	} else if (type == MT_INFO) {
+		m.type = pick(o.i("key", -1), INFO, o, "info key");
 		std::string t = o.s("text", "");
 		d.infoText.stringLength = (ma_uint32)t.size();
 		d.infoText.pString = st.str(t);
 		o.done("type, key, text");
-	} else if (type == "unknown") {
+	} else if (type == MT_UNKNOWN) {
 		m.type = ma_dr_wav_metadata_type_unknown;
 		id4(o, "id", "", d.unknown.id);
-		d.unknown.chunkLocation = pick(o.s("location", "top_level"), LOCATIONS, o, "location");
+		d.unknown.chunkLocation = pick(o.i("location", ma_dr_wav_metadata_location_top_level), LOCATIONS, o, "location");
 		std::string data = blob(o, "data");
 		d.unknown.dataSizeInBytes = (ma_uint32)data.size();
 		d.unknown.pData = st.bytes(data);
 		o.done("type, id, location, data");
 	} else
-		throw ValueError(fn + ": \"type\" must be \"cue\", \"smpl\", \"inst\", \"acid\", \"bext\", \"label\", \"note\", \"region\", \"info\" or \"unknown\"", line, col);
+		throw ValueError(fn + ": \"type\" must be a MetadataType member", line, col);
 	st.items.push_back(m);
 }
 
@@ -292,9 +287,11 @@ static void addMeta(MetaStore &st, const Value &v, int line, int col) {
 struct WavBox : Box<ma_dr_wav> {
 	std::string bytes; // a WAV read from memory reads from here
 };
-static std::string formatTagName(ma_uint16 tag) {
-	std::string n = enumName((int)tag, FORMATS);
-	return n.empty() ? "other" : n;
+static Value formatTagValue(ma_uint16 tag) {
+	for (const auto &f : WAV_FORMATS)
+		if (f.second == (int)tag)
+			return Value::Int(tag);
+	return Value::Int(-1); // WavFormat.OTHER
 }
 
 // --------------------------------------------------------------------------------------------------- writer
@@ -346,25 +343,24 @@ struct WriterSpec {
 };
 static WriterSpec writerSpec(Opts &o, Args &a) {
 	WriterSpec w;
-	if (!o.has("channels") || !o.has("sampleRate"))
-		throw ValueError(o.fn + ": give \"channels\" and \"sampleRate\"", a.line, a.col);
-	long long ch = o.i("channels", 0), sr = o.i("sampleRate", 0);
+	if (!o.has("channels") || !o.has("sample_rate"))
+		throw ValueError(o.fn + ": give \"channels\" and \"sample_rate\"", a.line, a.col);
+	long long ch = o.i("channels", 0), sr = o.i("sample_rate", 0);
 	if (ch < 1 || ch > 65535)
 		throw ValueError(o.fn + ": \"channels\" must be from 1 to 65535", a.line, a.col);
 	if (sr < 1 || sr > 0xFFFFFFFFLL)
-		throw ValueError(o.fn + ": \"sampleRate\" must be positive", a.line, a.col);
-	std::string fmt = o.s("format", "pcm");
-	w.f.format = (ma_uint32)pick(fmt, FORMATS, o, "format");
+		throw ValueError(o.fn + ": \"sample_rate\" must be positive", a.line, a.col);
+	w.f.format = (ma_uint32)pick(o.i("format", MA_DR_WAVE_FORMAT_PCM), WAV_FORMATS, o, "format");
 	if (w.f.format != MA_DR_WAVE_FORMAT_PCM && w.f.format != MA_DR_WAVE_FORMAT_IEEE_FLOAT && w.f.format != MA_DR_WAVE_FORMAT_ALAW && w.f.format != MA_DR_WAVE_FORMAT_MULAW)
-		throw ValueError(o.fn + ": dr_wav writes \"pcm\", \"ieee_float\", \"alaw\" or \"mulaw\"", a.line, a.col);
+		throw ValueError(o.fn + ": dr_wav writes WavFormat.PCM, IEEE_FLOAT, ALAW or MULAW", a.line, a.col);
 	long long def = w.f.format == MA_DR_WAVE_FORMAT_PCM ? 16 : w.f.format == MA_DR_WAVE_FORMAT_IEEE_FLOAT ? 32 : 8;
-	long long bits = o.i("bitsPerSample", def);
+	long long bits = o.i("bits_per_sample", def);
 	bool ok = w.f.format == MA_DR_WAVE_FORMAT_PCM ? (bits == 8 || bits == 16 || bits == 24 || bits == 32) : w.f.format == MA_DR_WAVE_FORMAT_IEEE_FLOAT ? (bits == 32 || bits == 64) : bits == 8;
 	if (!ok)
-		throw ValueError(o.fn + ": \"bitsPerSample\" must be 8, 16, 24 or 32 for \"pcm\", 32 or 64 for \"ieee_float\", 8 for \"alaw\" and \"mulaw\"", a.line, a.col);
-	w.f.container = pick(o.s("container", "riff"), CONTAINERS, o, "container");
+		throw ValueError(o.fn + ": \"bits_per_sample\" must be 8, 16, 24 or 32 for PCM, 32 or 64 for IEEE_FLOAT, 8 for ALAW and MULAW", a.line, a.col);
+	w.f.container = pick(o.i("container", ma_dr_wav_container_riff), CONTAINERS, o, "container");
 	if (w.f.container == ma_dr_wav_container_aiff || w.f.container == ma_dr_wav_container_rifx)
-		throw ValueError(o.fn + ": dr_wav reads RIFX and AIFF but writes only \"riff\", \"w64\" and \"rf64\"", a.line, a.col);
+		throw ValueError(o.fn + ": dr_wav reads RIFX and AIFF but writes only Container.RIFF, W64 and RF64", a.line, a.col);
 	w.f.channels = (ma_uint32)ch;
 	w.f.sampleRate = (ma_uint32)sr;
 	w.f.bitsPerSample = (ma_uint32)bits;
@@ -374,13 +370,19 @@ static WriterSpec writerSpec(Opts &o, Args &a) {
 	else if (m.type != ValueType::NONE)
 		throw TypeError(o.fn + ": \"metadata\" must be a list of dicts", a.line, a.col);
 	if (!w.meta.empty() && w.f.container == ma_dr_wav_container_w64)
-		throw ValueError(o.fn + ": dr_wav writes metadata only into \"riff\" and \"rf64\"", a.line, a.col);
-	o.done("channels, sampleRate, format, bitsPerSample, container, metadata");
+		throw ValueError(o.fn + ": dr_wav writes metadata only into Container.RIFF and Container.RF64", a.line, a.col);
+	o.done("channels, sample_rate, format, bits_per_sample, container, metadata");
 	return w;
 }
-static const char *WRITER_OPTIONS = "options: \"channels\" and \"sampleRate\" (required), \"format\": \"pcm\" (default), \"ieee_float\", \"alaw\" or \"mulaw\"; \"bitsPerSample\": 8, 16 (default for pcm), 24, 32 (default for ieee_float) or 64; \"container\": \"riff\" (default), \"w64\" or \"rf64\"; \"metadata\": a list of dicts as Wav.get_metadata() returns them (riff and rf64 only).";
+static const char *WRITER_OPTIONS = "options: \"channels\" and \"sample_rate\" (required), \"format\": a WavFormat member, PCM (default), IEEE_FLOAT, ALAW or MULAW; \"bits_per_sample\": 8, 16 (default for PCM), 24, 32 (default for IEEE_FLOAT) or 64; \"container\": a Container member, RIFF (default), W64 or RF64; \"metadata\": a list of dicts as Wav.get_metadata() returns them (riff and rf64 only).";
 
 void registerWav(Module &m) {
+	defEnum(m, "WavFormat", "How the samples of a WAV file are stored (its format tag). OTHER is a tag without a name here.", WAV_FORMATS, {{"OTHER", -1}});
+	defEnum(m, "Container", "The kind of WAV file: RIFF, big-endian RIFX, Sony Wave64, 64-bit RF64 or AIFF.", CONTAINERS);
+	defEnum(m, "MetadataType", "The kind of a metadata chunk (\"type\" of the dicts of get_metadata and of the metadata a writer takes). NONE is a chunk this library does not describe.", KINDS, {{"NONE", 0}});
+	defEnum(m, "InfoKey", "Which text an \"info\" metadata chunk holds (\"key\").", INFO);
+	defEnum(m, "LoopType", "How a sampler loop plays (\"type\" of an \"smpl\" loop).", LOOPS);
+	defEnum(m, "ChunkLocation", "Where an unknown chunk sits in the file (\"location\").", LOCATIONS);
 	m.enumeration("AcidFlag", "Flags of the ACID chunk (\"flags\" of an \"acid\" metadata dict): a list of members, or their ints ORed with ||.",
 	              {{"ONE_SHOT", ma_dr_wav_acid_flag_one_shot}, {"ROOT_NOTE_SET", ma_dr_wav_acid_flag_root_note_set}, {"STRETCH", ma_dr_wav_acid_flag_stretch},
 	               {"DISK_BASED", ma_dr_wav_acid_flag_disk_based}, {"ACIDIZER", ma_dr_wav_acid_flag_acidizer}});
@@ -415,12 +417,12 @@ void registerWav(Module &m) {
 	W.method("get_channels", {}, "int", "Channels.", [](Args &a) { return I(self<ma_dr_wav>(a)->channels); });
 	W.method("get_sample_rate", {}, "int", "Frames per second.", [](Args &a) { return I(self<ma_dr_wav>(a)->sampleRate); });
 	W.method("get_bits_per_sample", {}, "int", "Bits per sample as stored.", [](Args &a) { return I(self<ma_dr_wav>(a)->bitsPerSample); });
-	W.method("get_format", {}, "str", "How samples are stored: \"pcm\", \"ieee_float\", \"alaw\", \"mulaw\", \"adpcm\", \"dvi_adpcm\" or \"other\" (an extensible file is translated to its real format).", [](Args &a) { return Value::String(formatTagName(self<ma_dr_wav>(a)->translatedFormatTag)); });
-	W.method("get_container", {}, "str", "\"riff\", \"rifx\", \"w64\", \"rf64\" or \"aiff\".", [](Args &a) { return Value::String(enumName(self<ma_dr_wav>(a)->container, CONTAINERS)); });
-	W.method("get_fmt", {}, "dict", "The fmt chunk as stored: formatTag, channels, sampleRate, avgBytesPerSec, blockAlign, bitsPerSample, extendedSize, validBitsPerSample, channelMask, subFormat (16 bytes).", [](Args &a) {
+	W.method("get_format", {}, "WavFormat", "How samples are stored, a WavFormat member (OTHER for a format dr_wav has no name for; an extensible file is translated to its real format).", [](Args &a) { return (formatTagValue(self<ma_dr_wav>(a)->translatedFormatTag)); });
+	W.method("get_container", {}, "Container", "A Container member.", [](Args &a) { return enumValue(self<ma_dr_wav>(a)->container); });
+	W.method("get_fmt", {}, "dict", "The fmt chunk as stored: format_tag, channels, sample_rate, avg_bytes_per_sec, block_align, bits_per_sample, extended_size, valid_bits_per_sample, channel_mask, sub_format (16 bytes).", [](Args &a) {
 		const ma_dr_wav_fmt &f = self<ma_dr_wav>(a)->fmt;
-		return dictOf({{"formatTag", I(f.formatTag)}, {"channels", I(f.channels)}, {"sampleRate", I(f.sampleRate)}, {"avgBytesPerSec", I(f.avgBytesPerSec)}, {"blockAlign", I(f.blockAlign)}, {"bitsPerSample", I(f.bitsPerSample)},
-		               {"extendedSize", I(f.extendedSize)}, {"validBitsPerSample", I(f.validBitsPerSample)}, {"channelMask", I(f.channelMask)}, {"subFormat", B(f.subFormat, 16)}});
+		return dictOf({{"format_tag", I(f.formatTag)}, {"channels", I(f.channels)}, {"sample_rate", I(f.sampleRate)}, {"avg_bytes_per_sec", I(f.avgBytesPerSec)}, {"block_align", I(f.blockAlign)}, {"bits_per_sample", I(f.bitsPerSample)},
+		               {"extended_size", I(f.extendedSize)}, {"valid_bits_per_sample", I(f.validBitsPerSample)}, {"channel_mask", I(f.channelMask)}, {"sub_format", B(f.subFormat, 16)}});
 	});
 	W.method("get_length_in_pcm_frames", {}, "int", "Frames in the file.", [](Args &a) {
 		ma_uint64 n = 0;
@@ -551,11 +553,11 @@ void registerWav(Module &m) {
 		return memory ? bytesValue(b->mem) : Value::List();
 	});
 
-	m.fn("wav_target_write_size_bytes", {{"options", "dict"}, {"frames", "int"}}, "int", std::string("The size in bytes of a WAV file with this many frames. ") + WRITER_OPTIONS, [](Args &a) {
-		Opts o(a, 0, "Audio.wav_target_write_size_bytes");
+	WW.staticFn("target_write_size_bytes", {{"options", "dict"}, {"frames", "int"}}, "int", std::string("The size in bytes of a WAV file with this many frames. ") + WRITER_OPTIONS, [](Args &a) {
+		Opts o(a, 0, "Audio.WavWriter.target_write_size_bytes");
 		WriterSpec spec = writerSpec(o, a);
 		if (a.i(1) < 0)
-			throw ValueError("Audio.wav_target_write_size_bytes: frames must not be negative", a.line, a.col);
+			throw ValueError("Audio.WavWriter.target_write_size_bytes: frames must not be negative", a.line, a.col);
 		MetaStore st;
 		for (const auto &v : spec.meta)
 			addMeta(st, v, a.line, a.col);

@@ -66,27 +66,39 @@ struct Opts {
 	void done(const char *allowed);
 };
 // names <-> miniaudio enums
-ma_format formatOf(const std::string &s, Args &a, const std::string &fn);
-std::string formatName(ma_format f);
-template <class E> E enumOf(const std::string &s, const std::vector<std::pair<const char *, E>> &names, Args &a, const std::string &fn, const char *what) {
+ma_format formatOf(long long v, Args &a, const std::string &fn);
+// fixed sets of values are y-- enums (Module::enumeration): a table lists the member names (lower case, shown in
+// upper case) with the miniaudio value, which is also the value of the y-- member
+template <class E> using EnumTable = std::vector<std::pair<const char *, E>>;
+inline std::string upperCase(std::string s) {
+	for (char &ch : s)
+		ch = (char)toupper((unsigned char)ch);
+	return s;
+}
+template <class E> E enumOf(long long v, const EnumTable<E> &names, int line, int col, const std::string &fn, const char *what) {
 	std::string all;
 	for (const auto &n : names) {
-		if (s == n.first)
+		if (v == (long long)n.second)
 			return n.second;
-		all += std::string(all.empty() ? "" : ", ") + "\"" + n.first + "\"";
+		all += std::string(all.empty() ? "" : ", ") + upperCase(n.first);
 	}
-	throw ValueError(fn + ": unknown " + what + " '" + s + "', use " + all, a.line, a.col);
+	throw ValueError(fn + ": unknown " + what + " " + std::to_string(v) + ", use one of " + all, line, col);
 }
-template <class E> std::string enumName(E e, const std::vector<std::pair<const char *, E>> &names) {
+template <class E> E enumOf(long long v, const EnumTable<E> &names, Args &a, const std::string &fn, const char *what) { return enumOf(v, names, a.line, a.col, fn, what); }
+template <class E> void defEnum(Module &m, const std::string &name, const std::string &doc, const EnumTable<E> &names, std::vector<std::pair<std::string, long long>> extra = {}) {
+	std::vector<std::pair<std::string, long long>> mem;
 	for (const auto &n : names)
-		if (n.second == e)
-			return n.first;
-	return "";
+		mem.push_back({upperCase(n.first), (long long)n.second});
+	for (const auto &e : extra)
+		mem.push_back(e);
+	m.enumeration(name, doc, mem);
 }
-extern const std::vector<std::pair<const char *, ma_pan_mode>> PAN_MODES;
-extern const std::vector<std::pair<const char *, ma_attenuation_model>> ATTENUATION;
-extern const std::vector<std::pair<const char *, ma_positioning>> POSITIONING;
-extern const std::vector<std::pair<const char *, ma_node_state>> NODE_STATES;
+template <class E> Value enumValue(E e) { return Value::Int((long long)e); }
+extern const EnumTable<ma_format> FORMATS;
+extern const EnumTable<ma_pan_mode> PAN_MODES;
+extern const EnumTable<ma_attenuation_model> ATTENUATION;
+extern const EnumTable<ma_positioning> POSITIONING;
+extern const EnumTable<ma_node_state> NODE_STATES;
 
 // end-of-sound callbacks: set on the audio thread, run by poll() on the program's thread
 struct EndWatch {
@@ -104,4 +116,5 @@ void registerSources(Module &m);
 void registerDevice(Module &m);
 void registerDsp(Module &m);
 void registerWav(Module &m);
+void registerEnums(Module &m);
 } // namespace yaudio

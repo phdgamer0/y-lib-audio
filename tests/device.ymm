@@ -1,37 +1,37 @@
 import Audio
 
 define function main(): {
-    println(Audio.get_enabled_backends().contains("null"))
-    let c = Audio.Context("null")
-    println(c.get_backend_name(), typeof(c.get_devices()["playback"]), c.get_devices()["playback"][0]["isDefault"])
+    println(Audio.Context.get_enabled_backends().contains(Audio.Backend.NULL))
+    let c = Audio.Context(Audio.Backend.NULL)
+    println(c.get_backend() === Audio.Backend.NULL, Audio.Context.get_backend_name(Audio.Backend.NULL), typeof(c.get_devices()["playback"]), c.get_devices()["playback"][0]["is_default"])
 
     ~ playback on the null backend: queued samples are taken by the device
-    let d = Audio.Device("playback", {"channels": 2, "sampleRate": 48000, "bufferFrames": 4800, "backends": "null"})
-    println(d.get_backend_name(), d.get_channels(), d.get_sample_rate(), d.get_state(), d.get_free_frames())
-    let tone = Audio.Waveform("sine", 0.5, 440.0, {"channels": 2, "sampleRate": 48000})
+    let d = Audio.Device(Audio.DeviceType.PLAYBACK, {"channels": 2, "sample_rate": 48000, "buffer_frames": 4800, "backends": Audio.Backend.NULL})
+    println(d.get_backend() === Audio.Backend.NULL, d.get_channels(), d.get_sample_rate(), d.get_state() === Audio.DeviceState.STOPPED, d.get_free_frames())
+    let tone = Audio.Waveform(Audio.WaveformType.SINE, 0.5, 440.0, {"channels": 2, "sample_rate": 48000})
     println(d.write(tone.read_pcm_frames(1000)), d.get_queued_frames(), d.write(tone.read_pcm_frames(5000)))
     d.set_master_volume(0.5)
     println(d.get_master_volume(), d.get_master_volume_db() < 0.0)
     d.start()
-    println(d.is_started(), d.get_state())
+    println(d.is_started(), d.get_state() === Audio.DeviceState.STARTED)
     d.stop()
     d.clear()
     println(d.get_queued_frames(), d.is_started())
 
     ~ capture and duplex on the null backend
-    let cap = Audio.Device("capture", {"channels": 1, "backends": "null"})
+    let cap = Audio.Device(Audio.DeviceType.CAPTURE, {"channels": 1, "backends": Audio.Backend.NULL})
     cap.start()
     cap.stop()
     let got = cap.read()
     println(typeof(got), cap.get_captured_frames(), cap.get_channels())
-    let dup = Audio.Device("duplex", {"channels": 2, "captureChannels": 1, "backends": ["null"]})
-    println(dup.get_free_frames() > 0, dup.get_captured_frames(), typeof(dup.get_name("capture")))
+    let dup = Audio.Device(Audio.DeviceType.DUPLEX, {"channels": 2, "capture_channels": 1, "backends": [Audio.Backend.NULL]})
+    println(dup.get_free_frames() > 0, dup.get_captured_frames(), typeof(dup.get_name(Audio.DeviceType.CAPTURE)))
 
     try: { cap.write([0.0]) } catch Error as e do: { println(e.message) }
     try: { d.read() } catch Error as e do: { println(e.message) }
     try: { d.write([0.0, 0.0, 0.0]) } catch Error as e do: { println(e.message) }
-    try: { Audio.Device("sideways") } catch Error as e do: { println(e.message) }
-    try: { Audio.Device("playback", {"channels": 0, "backends": "null"}) } catch Error as e do: { println(e.message) }
-    try: { Audio.Device("playback", {"backends": "nosuch"}) } catch Error as e do: { println(e.message.startswith("Audio.Device: unknown backend 'nosuch'")) }
-    try: { Audio.Device("playback", {"backends": "null", "playbackDevice": 9}) } catch Error as e do: { println(e.message) }
+    try: { Audio.Device(99) } catch Error as e do: { println(e.message) }
+    try: { Audio.Device(Audio.DeviceType.PLAYBACK, {"channels": 0, "backends": Audio.Backend.NULL}) } catch Error as e do: { println(e.message) }
+    try: { Audio.Device(Audio.DeviceType.PLAYBACK, {"backends": 99}) } catch Error as e do: { println(e.message.startswith("Audio.Device: unknown backend 99")) }
+    try: { Audio.Device(Audio.DeviceType.PLAYBACK, {"backends": Audio.Backend.NULL, "playback_device": 9}) } catch Error as e do: { println(e.message) }
 }

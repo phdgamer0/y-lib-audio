@@ -38,9 +38,9 @@ static std::vector<ma_uint8> bytesArg(const Value &v, Args &a, const std::string
 	}
 	return out;
 }
-static const std::vector<std::pair<const char *, ma_waveform_type>> WAVES{{"sine", ma_waveform_type_sine}, {"square", ma_waveform_type_square}, {"triangle", ma_waveform_type_triangle}, {"sawtooth", ma_waveform_type_sawtooth}};
-static const std::vector<std::pair<const char *, ma_noise_type>> NOISES{{"white", ma_noise_type_white}, {"pink", ma_noise_type_pink}, {"brownian", ma_noise_type_brownian}};
-static const std::vector<std::pair<const char *, ma_encoding_format>> ENCODINGS{{"unknown", ma_encoding_format_unknown}, {"wav", ma_encoding_format_wav}, {"flac", ma_encoding_format_flac}, {"mp3", ma_encoding_format_mp3}, {"vorbis", ma_encoding_format_vorbis}};
+static const EnumTable<ma_waveform_type> WAVES{{"sine", ma_waveform_type_sine}, {"square", ma_waveform_type_square}, {"triangle", ma_waveform_type_triangle}, {"sawtooth", ma_waveform_type_sawtooth}};
+static const EnumTable<ma_noise_type> NOISES{{"white", ma_noise_type_white}, {"pink", ma_noise_type_pink}, {"brownian", ma_noise_type_brownian}};
+static const EnumTable<ma_encoding_format> ENCODINGS{{"unknown", ma_encoding_format_unknown}, {"wav", ma_encoding_format_wav}, {"flac", ma_encoding_format_flac}, {"mp3", ma_encoding_format_mp3}, {"vorbis", ma_encoding_format_vorbis}};
 
 // a decoder over bytes kept by the decoder itself
 struct DecoderBox : SourceBox<ma_decoder> {
@@ -50,16 +50,19 @@ static ma_decoder_config decoderConfig(Opts &o, Args &a) {
 	ma_decoder_config c = ma_decoder_config_init(ma_format_f32, 0, 0);
 	if (o.has("channels"))
 		c.channels = channelsArg(a, o.i("channels", 0), o.fn);
-	c.sampleRate = (ma_uint32)o.i("sampleRate", 0);
-	c.encodingFormat = enumOf(o.s("encoding", "unknown"), ENCODINGS, a, o.fn, "encoding");
-	o.done("channels, sampleRate, encoding");
+	c.sampleRate = (ma_uint32)o.i("sample_rate", 0);
+	c.encodingFormat = enumOf(o.i("encoding", ma_encoding_format_unknown), ENCODINGS, a, o.fn, "encoding");
+	o.done("channels, sample_rate, encoding");
 	return c;
 }
 static Value decoded(const float *p, ma_uint64 frames, ma_uint32 channels, ma_uint32 rate) {
-	return dictOf({{"samples", samplesValue(p, (size_t)(frames * channels))}, {"frames", Value::Int((long long)frames)}, {"channels", Value::Int(channels)}, {"sampleRate", Value::Int(rate)}});
+	return dictOf({{"samples", samplesValue(p, (size_t)(frames * channels))}, {"frames", Value::Int((long long)frames)}, {"channels", Value::Int(channels)}, {"sample_rate", Value::Int(rate)}});
 }
 
 void registerSources(Module &m) {
+	defEnum(m, "WaveformType", "The shape of a Waveform.", WAVES);
+	defEnum(m, "NoiseType", "The colour of a Noise.", NOISES);
+	defEnum(m, "Encoding", "A file format a Decoder reads. UNKNOWN detects it from the data.", ENCODINGS);
 	Class &D = m.cls("DataSource", "Anything that produces samples: Decoder, AudioBuffer, Waveform, Noise, PulseWave. Read it directly, play it with a Sound, or chain sources for gapless playback.");
 	sourceClass = &D;
 	D.resource(releaseRes);
@@ -114,11 +117,11 @@ void registerSources(Module &m) {
 		check(r, a, "Audio.DataSource.get_length_in_seconds");
 		return Value::Float(c);
 	});
-	D.method("get_data_format", {}, "dict", "{\"format\", \"channels\", \"sampleRate\"}.", [](Args &a) {
+	D.method("get_data_format", {}, "dict", "{\"format\", \"channels\", \"sample_rate\"}.", [](Args &a) {
 		ma_format f;
 		ma_uint32 ch = 0, sr = 0;
 		check(ma_data_source_get_data_format(src(a), &f, &ch, &sr, nullptr, 0), a, "Audio.DataSource.get_data_format");
-		return dictOf({{"format", Value::String(formatName(f))}, {"channels", Value::Int(ch)}, {"sampleRate", Value::Int(sr)}});
+		return dictOf({{"format", enumValue(f)}, {"channels", Value::Int(ch)}, {"sample_rate", Value::Int(sr)}});
 	});
 	D.method("set_looping", {{"on", "bool"}}, "None", "Start again at the end (of the range, or at the loop point).", [](Args &a) { check(ma_data_source_set_looping(src(a), a.b(0)), a, "Audio.DataSource.set_looping"); return Value::None(); });
 	D.method("is_looping", {}, "bool", "True when looping.", [](Args &a) { return Value::Bool(ma_data_source_is_looping(src(a))); });
@@ -159,7 +162,7 @@ void registerSources(Module &m) {
 	// ---------------------------------------------------------------------------------------- decoder
 	Class &Dec = m.cls("Decoder", "Reads a WAV, FLAC, MP3 or Ogg Vorbis file (or its bytes) as float samples, converted to the channels and sample rate asked for.");
 	Dec.inherits(D);
-	Dec.ctor({{"input", "str | list[int]"}, {"options?", "dict"}}, "input is a path, or the bytes of a file. options: \"channels\", \"sampleRate\" (default: those of the file), \"encoding\" (\"wav\", \"flac\", \"mp3\", \"vorbis\": skip format detection).", [](Args &a) -> void * {
+	Dec.ctor({{"input", "str | list[int]"}, {"options?", "dict"}}, "input is a path, or the bytes of a file. options: \"channels\", \"sample_rate\" (default: those of the file), \"encoding\" (an Encoding member: WAV, FLAC, MP3 or VORBIS skips format detection).", [](Args &a) -> void * {
 		Opts o(a, 1, "Audio.Decoder");
 		ma_decoder_config c = decoderConfig(o, a);
 		auto b = std::make_shared<DecoderBox>();
@@ -178,23 +181,23 @@ void registerSources(Module &m) {
 		check(ma_decoder_get_available_frames(self<ma_decoder>(a), &n), a, "Audio.Decoder.get_available_frames");
 		return Value::Int((long long)n);
 	});
-	m.fn("decode_file", {{"path", "str"}, {"options?", "dict"}}, "dict", "Decode a whole file: {\"samples\", \"frames\", \"channels\", \"sampleRate\"}. options as for Decoder.", [](Args &a) {
-		Opts o(a, 1, "Audio.decode_file");
+	Dec.staticFn("decode_file", {{"path", "str"}, {"options?", "dict"}}, "dict", "Decode a whole file: {\"samples\", \"frames\", \"channels\", \"sample_rate\"}. options as for Decoder.", [](Args &a) {
+		Opts o(a, 1, "Audio.Decoder.decode_file");
 		ma_decoder_config c = decoderConfig(o, a);
 		ma_uint64 frames = 0;
 		void *pcm = nullptr;
-		check(ma_decode_file(a.s(0).c_str(), &c, &frames, &pcm), a, "Audio.decode_file");
+		check(ma_decode_file(a.s(0).c_str(), &c, &frames, &pcm), a, "Audio.Decoder.decode_file");
 		Value v = decoded((const float *)pcm, frames, c.channels, c.sampleRate);
 		ma_free(pcm, nullptr);
 		return v;
 	});
-	m.fn("decode_memory", {{"bytes", "list[int]"}, {"options?", "dict"}}, "dict", "Decode the bytes of a whole file. Same result as decode_file.", [](Args &a) {
-		std::vector<ma_uint8> bytes = bytesArg(a.v(0), a, "Audio.decode_memory");
-		Opts o(a, 1, "Audio.decode_memory");
+	Dec.staticFn("decode_memory", {{"bytes", "list[int]"}, {"options?", "dict"}}, "dict", "Decode the bytes of a whole file. Same result as decode_file.", [](Args &a) {
+		std::vector<ma_uint8> bytes = bytesArg(a.v(0), a, "Audio.Decoder.decode_memory");
+		Opts o(a, 1, "Audio.Decoder.decode_memory");
 		ma_decoder_config c = decoderConfig(o, a);
 		ma_uint64 frames = 0;
 		void *pcm = nullptr;
-		check(ma_decode_memory(bytes.data(), bytes.size(), &c, &frames, &pcm), a, "Audio.decode_memory");
+		check(ma_decode_memory(bytes.data(), bytes.size(), &c, &frames, &pcm), a, "Audio.Decoder.decode_memory");
 		Value v = decoded((const float *)pcm, frames, c.channels, c.sampleRate);
 		ma_free(pcm, nullptr);
 		return v;
@@ -203,7 +206,7 @@ void registerSources(Module &m) {
 	// ---------------------------------------------------------------------------------------- buffer in memory
 	Class &B = m.cls("AudioBuffer", "Samples held in memory, readable and playable like a file. Its samples can be read back and changed.");
 	B.inherits(D);
-	B.ctor({{"samples", "list[float]"}, {"channels", "int"}, {"sampleRate?", "int"}}, "A buffer holding a copy of interleaved samples (sampleRate default 48000).", [](Args &a) -> void * {
+	B.ctor({{"samples", "list[float]"}, {"channels", "int"}, {"sample_rate?", "int"}}, "A buffer holding a copy of interleaved samples (sample_rate default 48000).", [](Args &a) -> void * {
 		ma_uint32 ch = channelsArg(a, a.i(1), "Audio.AudioBuffer");
 		std::vector<float> s = samplesOf(a.v(0), a, "Audio.AudioBuffer");
 		if (s.size() % ch)
@@ -226,7 +229,7 @@ void registerSources(Module &m) {
 		ma_audio_buffer *b = self<ma_audio_buffer>(a);
 		return samplesValue((const float *)b->ref.pData, (size_t)(b->ref.sizeInFrames * b->ref.channels));
 	});
-	B.method("set_samples", {{"samples", "list[float]"}, {"firstFrame?", "int"}}, "None", "Overwrite samples in place, from a frame on (default 0). The buffer does not grow.", [](Args &a) {
+	B.method("set_samples", {{"samples", "list[float]"}, {"first_frame?", "int"}}, "None", "Overwrite samples in place, from a frame on (default 0). The buffer does not grow.", [](Args &a) {
 		ma_audio_buffer *b = self<ma_audio_buffer>(a);
 		std::vector<float> s = samplesOf(a.v(0), a, "Audio.AudioBuffer.set_samples");
 		ma_uint64 first = a.has(1) ? frameArg(a, 1) : 0, total = b->ref.sizeInFrames * b->ref.channels;
@@ -239,11 +242,11 @@ void registerSources(Module &m) {
 	// ---------------------------------------------------------------------------------------- generators
 	Class &W = m.cls("Waveform", "An endless sine, square, triangle or sawtooth wave.");
 	W.inherits(D);
-	W.ctor({{"type", "str"}, {"amplitude", "float"}, {"frequency", "float"}, {"options?", "dict"}}, "type: \"sine\", \"square\", \"triangle\" or \"sawtooth\"; frequency in Hz. options: \"channels\" (default 2), \"sampleRate\" (default 48000).", [](Args &a) -> void * {
+	W.ctor({{"type", "WaveformType"}, {"amplitude", "float"}, {"frequency", "float"}, {"options?", "dict"}}, "type: a WaveformType member; frequency in Hz. options: \"channels\" (default 2), \"sample_rate\" (default 48000).", [](Args &a) -> void * {
 		Opts o(a, 3, "Audio.Waveform");
-		ma_uint32 ch = channelsArg(a, o.i("channels", 2), "Audio.Waveform"), sr = (ma_uint32)o.i("sampleRate", 48000);
-		o.done("channels, sampleRate");
-		ma_waveform_config c = ma_waveform_config_init(ma_format_f32, ch, sr, enumOf(a.s(0), WAVES, a, "Audio.Waveform", "wave type"), a.f(1), a.f(2));
+		ma_uint32 ch = channelsArg(a, o.i("channels", 2), "Audio.Waveform"), sr = (ma_uint32)o.i("sample_rate", 48000);
+		o.done("channels, sample_rate");
+		ma_waveform_config c = ma_waveform_config_init(ma_format_f32, ch, sr, enumOf(a.i(0), WAVES, a, "Audio.Waveform", "wave type"), a.f(1), a.f(2));
 		auto b = std::make_shared<SourceBox<ma_waveform>>();
 		check(ma_waveform_init(&c, &b->obj), a, "Audio.Waveform");
 		b->live = true;
@@ -252,17 +255,17 @@ void registerSources(Module &m) {
 	});
 	W.method("set_amplitude", {{"amplitude", "float"}}, "None", "Peak level.", [](Args &a) { check(ma_waveform_set_amplitude(self<ma_waveform>(a), a.f(0)), a, "Audio.Waveform.set_amplitude"); return Value::None(); });
 	W.method("set_frequency", {{"frequency", "float"}}, "None", "Frequency in Hz.", [](Args &a) { check(ma_waveform_set_frequency(self<ma_waveform>(a), a.f(0)), a, "Audio.Waveform.set_frequency"); return Value::None(); });
-	W.method("set_type", {{"type", "str"}}, "None", "\"sine\", \"square\", \"triangle\" or \"sawtooth\".", [](Args &a) { check(ma_waveform_set_type(self<ma_waveform>(a), enumOf(a.s(0), WAVES, a, "Audio.Waveform.set_type", "wave type")), a, "Audio.Waveform.set_type"); return Value::None(); });
+	W.method("set_type", {{"type", "WaveformType"}}, "None", "A WaveformType member.", [](Args &a) { check(ma_waveform_set_type(self<ma_waveform>(a), enumOf(a.i(0), WAVES, a, "Audio.Waveform.set_type", "wave type")), a, "Audio.Waveform.set_type"); return Value::None(); });
 	W.method("set_sample_rate", {{"rate", "int"}}, "None", "Sample rate.", [](Args &a) { check(ma_waveform_set_sample_rate(self<ma_waveform>(a), (ma_uint32)a.i(0)), a, "Audio.Waveform.set_sample_rate"); return Value::None(); });
 
 	Class &No = m.cls("Noise", "Endless white, pink or brownian noise.");
 	No.inherits(D);
-	No.ctor({{"type", "str"}, {"amplitude", "float"}, {"options?", "dict"}}, "type: \"white\", \"pink\" or \"brownian\". options: \"channels\" (default 2), \"seed\" (default 0: the same noise every time).", [](Args &a) -> void * {
+	No.ctor({{"type", "NoiseType"}, {"amplitude", "float"}, {"options?", "dict"}}, "type: a NoiseType member. options: \"channels\" (default 2), \"seed\" (default 0: the same noise every time).", [](Args &a) -> void * {
 		Opts o(a, 2, "Audio.Noise");
 		ma_uint32 ch = channelsArg(a, o.i("channels", 2), "Audio.Noise");
 		ma_int32 seed = (ma_int32)o.i("seed", 0);
 		o.done("channels, seed");
-		ma_noise_config c = ma_noise_config_init(ma_format_f32, ch, enumOf(a.s(0), NOISES, a, "Audio.Noise", "noise type"), seed, a.f(1));
+		ma_noise_config c = ma_noise_config_init(ma_format_f32, ch, enumOf(a.i(0), NOISES, a, "Audio.Noise", "noise type"), seed, a.f(1));
 		auto b = std::make_shared<SourceBox<ma_noise>>();
 		check(ma_noise_init(&c, nullptr, &b->obj), a, "Audio.Noise");
 		b->live = true;
@@ -271,16 +274,16 @@ void registerSources(Module &m) {
 	});
 	No.method("set_amplitude", {{"amplitude", "float"}}, "None", "Peak level.", [](Args &a) { check(ma_noise_set_amplitude(self<ma_noise>(a), a.f(0)), a, "Audio.Noise.set_amplitude"); return Value::None(); });
 	No.method("set_seed", {{"seed", "int"}}, "None", "Start a new noise sequence.", [](Args &a) { check(ma_noise_set_seed(self<ma_noise>(a), (ma_int32)a.i(0)), a, "Audio.Noise.set_seed"); return Value::None(); });
-	No.method("set_type", {{"type", "str"}}, "None", "\"white\", \"pink\" or \"brownian\".", [](Args &a) { check(ma_noise_set_type(self<ma_noise>(a), enumOf(a.s(0), NOISES, a, "Audio.Noise.set_type", "noise type")), a, "Audio.Noise.set_type"); return Value::None(); });
+	No.method("set_type", {{"type", "NoiseType"}}, "None", "A NoiseType member.", [](Args &a) { check(ma_noise_set_type(self<ma_noise>(a), enumOf(a.i(0), NOISES, a, "Audio.Noise.set_type", "noise type")), a, "Audio.Noise.set_type"); return Value::None(); });
 
 	Class &P = m.cls("PulseWave", "An endless pulse wave: a square wave whose high part lasts a chosen share of each period.");
 	P.inherits(D);
-	P.ctor({{"dutyCycle", "float"}, {"amplitude", "float"}, {"frequency", "float"}, {"options?", "dict"}}, "dutyCycle from 0 to 1 (0.5 is a square wave). options: \"channels\" (default 2), \"sampleRate\" (default 48000).", [](Args &a) -> void * {
+	P.ctor({{"duty_cycle", "float"}, {"amplitude", "float"}, {"frequency", "float"}, {"options?", "dict"}}, "duty_cycle from 0 to 1 (0.5 is a square wave). options: \"channels\" (default 2), \"sample_rate\" (default 48000).", [](Args &a) -> void * {
 		Opts o(a, 3, "Audio.PulseWave");
-		ma_uint32 ch = channelsArg(a, o.i("channels", 2), "Audio.PulseWave"), sr = (ma_uint32)o.i("sampleRate", 48000);
-		o.done("channels, sampleRate");
+		ma_uint32 ch = channelsArg(a, o.i("channels", 2), "Audio.PulseWave"), sr = (ma_uint32)o.i("sample_rate", 48000);
+		o.done("channels, sample_rate");
 		if (a.f(0) < 0 || a.f(0) > 1)
-			throw ValueError("Audio.PulseWave: dutyCycle must be from 0 to 1", a.line, a.col);
+			throw ValueError("Audio.PulseWave: duty_cycle must be from 0 to 1", a.line, a.col);
 		ma_pulsewave_config c = ma_pulsewave_config_init(ma_format_f32, ch, sr, a.f(0), a.f(1), a.f(2));
 		auto b = std::make_shared<SourceBox<ma_pulsewave>>();
 		check(ma_pulsewave_init(&c, &b->obj), a, "Audio.PulseWave");
@@ -290,8 +293,8 @@ void registerSources(Module &m) {
 	});
 	P.method("set_amplitude", {{"amplitude", "float"}}, "None", "Peak level.", [](Args &a) { check(ma_pulsewave_set_amplitude(self<ma_pulsewave>(a), a.f(0)), a, "Audio.PulseWave.set_amplitude"); return Value::None(); });
 	P.method("set_frequency", {{"frequency", "float"}}, "None", "Frequency in Hz.", [](Args &a) { check(ma_pulsewave_set_frequency(self<ma_pulsewave>(a), a.f(0)), a, "Audio.PulseWave.set_frequency"); return Value::None(); });
-	P.method("set_duty_cycle", {{"dutyCycle", "float"}}, "None", "Share of each period that is high, 0 to 1.", [](Args &a) {
-		if (a.f(0) < 0 || a.f(0) > 1) throw ValueError("Audio.PulseWave.set_duty_cycle: dutyCycle must be from 0 to 1", a.line, a.col);
+	P.method("set_duty_cycle", {{"duty_cycle", "float"}}, "None", "Share of each period that is high, 0 to 1.", [](Args &a) {
+		if (a.f(0) < 0 || a.f(0) > 1) throw ValueError("Audio.PulseWave.set_duty_cycle: duty_cycle must be from 0 to 1", a.line, a.col);
 		check(ma_pulsewave_set_duty_cycle(self<ma_pulsewave>(a), a.f(0)), a, "Audio.PulseWave.set_duty_cycle");
 		return Value::None();
 	});
@@ -300,13 +303,13 @@ void registerSources(Module &m) {
 	// ---------------------------------------------------------------------------------------- encoder
 	Class &En = m.cls("Encoder", "Writes samples to a WAV file. The file is finished when the encoder goes (or on close()).");
 	En.resource(releaseRes);
-	En.ctor({{"path", "str"}, {"options", "dict"}}, "options: \"channels\", \"sampleRate\" (both required), \"format\": how samples are stored, \"s16\" (default), \"s24\", \"s32\", \"u8\" or \"f32\".", [](Args &a) -> void * {
+	En.ctor({{"path", "str"}, {"options", "dict"}}, "options: \"channels\", \"sample_rate\" (both required), \"format\": how samples are stored, a Format member (S16 is the default; U8, S24, S32 or F32).", [](Args &a) -> void * {
 		Opts o(a, 1, "Audio.Encoder");
-		if (!o.has("channels") || !o.has("sampleRate"))
-			throw ValueError("Audio.Encoder: give \"channels\" and \"sampleRate\"", a.line, a.col);
-		ma_uint32 ch = channelsArg(a, o.i("channels", 0), "Audio.Encoder"), sr = (ma_uint32)o.i("sampleRate", 0);
-		ma_format f = formatOf(o.s("format", "s16"), a, "Audio.Encoder");
-		o.done("channels, sampleRate, format");
+		if (!o.has("channels") || !o.has("sample_rate"))
+			throw ValueError("Audio.Encoder: give \"channels\" and \"sample_rate\"", a.line, a.col);
+		ma_uint32 ch = channelsArg(a, o.i("channels", 0), "Audio.Encoder"), sr = (ma_uint32)o.i("sample_rate", 0);
+		ma_format f = formatOf(o.i("format", ma_format_s16), a, "Audio.Encoder");
+		o.done("channels, sample_rate, format");
 		ma_encoder_config c = ma_encoder_config_init(ma_encoding_format_wav, f, ch, sr);
 		auto b = std::make_shared<Box<ma_encoder>>();
 		check(ma_encoder_init_file(a.s(0).c_str(), &c, &b->obj), a, "Audio.Encoder");
@@ -362,13 +365,12 @@ void registerSources(Module &m) {
 		}
 		return Value::List(out);
 	});
-	m.fn("to_integer_samples", {{"samples", "list[float]"}, {"format", "str"}}, "list[int]", "Float samples as integers of a format: \"s16\" (-32768 to 32767), \"s32\", \"s24\" (stored as -8388608 to 8388607) or \"u8\" (0 to 255).", [](Args &a) {
+	m.fn("to_integer_samples", {{"samples", "list[float]"}, {"format", "Format"}}, "list[int]", "Float samples as integers of a format: Format.S16 (-32768 to 32767), S32, S24 (stored as -8388608 to 8388607) or U8 (0 to 255).", [](Args &a) {
 		std::vector<float> s = samplesOf(a.v(0), a, "Audio.to_integer_samples");
-		std::string f = a.s(1);
+		ma_format mf = formatOf(a.i(1), a, "Audio.to_integer_samples");
 		std::vector<Value> out;
 		out.reserve(s.size());
-		if (f == "s16" || f == "s32" || f == "u8" || f == "s24") {
-			ma_format mf = formatOf(f, a, "Audio.to_integer_samples");
+		if (mf != ma_format_f32) {
 			std::vector<ma_uint8> raw(s.size() * ma_get_bytes_per_sample(mf));
 			ma_pcm_convert(raw.data(), mf, s.data(), ma_format_f32, s.size(), ma_dither_mode_none);
 			for (size_t i = 0; i < s.size(); i++) {
@@ -383,12 +385,12 @@ void registerSources(Module &m) {
 			}
 			return Value::List(out);
 		}
-		throw ValueError("Audio.to_integer_samples: format must be \"s16\", \"s24\", \"s32\" or \"u8\"", a.line, a.col);
+		throw ValueError("Audio.to_integer_samples: format must be Format.S16, S24, S32 or U8", a.line, a.col);
 	});
-	m.fn("from_integer_samples", {{"samples", "list[int]"}, {"format", "str"}}, "list[float]", "Integer samples of a format back to floats from -1 to 1.", [](Args &a) {
-		ma_format mf = formatOf(a.s(1), a, "Audio.from_integer_samples");
+	m.fn("from_integer_samples", {{"samples", "list[int]"}, {"format", "Format"}}, "list[float]", "Integer samples of a format back to floats from -1 to 1.", [](Args &a) {
+		ma_format mf = formatOf(a.i(1), a, "Audio.from_integer_samples");
 		if (mf == ma_format_f32)
-			throw ValueError("Audio.from_integer_samples: format must be \"s16\", \"s24\", \"s32\" or \"u8\"", a.line, a.col);
+			throw ValueError("Audio.from_integer_samples: format must be Format.S16, S24, S32 or U8", a.line, a.col);
 		const auto &e = static_cast<ListObject *>(a.v(0).ref.get())->elements;
 		std::vector<ma_uint8> raw(e.size() * ma_get_bytes_per_sample(mf));
 		for (size_t i = 0; i < e.size(); i++) {

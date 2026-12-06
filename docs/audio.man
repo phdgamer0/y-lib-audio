@@ -4,14 +4,6 @@ Audio \- Sound for y\-\- on miniaudio: an engine that mixes and spatializes soun
 .SH SYNOPSIS
 import Audio
 .SH FUNCTION
-.B Audio.decode_file(path: str, options?: dict) \-> dict
-.PP
-Decode a whole file: {"samples", "frames", "channels", "sampleRate"}. options as for Decoder.
-.SH FUNCTION
-.B Audio.decode_memory(bytes: list[int], options?: dict) \-> dict
-.PP
-Decode the bytes of a whole file. Same result as decode_file.
-.SH FUNCTION
 .B Audio.poll() \-> int
 .PP
 Run the end callbacks of the sounds that finished (Sound.set_end_callback); returns how many ran. Call it in the program's loop.
@@ -36,25 +28,97 @@ One list per channel \-> one list, frame by frame.
 .PP
 Interleaved samples \-> one list per channel.
 .SH FUNCTION
-.B Audio.to_integer_samples(samples: list[float], format: str) \-> list[int]
+.B Audio.to_integer_samples(samples: list[float], format: Format) \-> list[int]
 .PP
-Float samples as integers of a format: "s16" (\-32768 to 32767), "s32", "s24" (stored as \-8388608 to 8388607) or "u8" (0 to 255).
+Float samples as integers of a format: Format.S16 (\-32768 to 32767), S32, S24 (stored as \-8388608 to 8388607) or U8 (0 to 255).
 .SH FUNCTION
-.B Audio.from_integer_samples(samples: list[int], format: str) \-> list[float]
+.B Audio.from_integer_samples(samples: list[int], format: Format) \-> list[float]
 .PP
 Integer samples of a format back to floats from \-1 to 1.
-.SH FUNCTION
-.B Audio.get_enabled_backends() \-> list[str]
-.PP
-The backends compiled into this library for this system.
-.SH FUNCTION
-.B Audio.wav_target_write_size_bytes(options: dict, frames: int) \-> int
-.PP
-The size in bytes of a WAV file with this many frames. options: "channels" and "sampleRate" (required), "format": "pcm" (default), "ieee_float", "alaw" or "mulaw"; "bitsPerSample": 8, 16 (default for pcm), 24, 32 (default for ieee_float) or 64; "container": "riff" (default), "w64" or "rf64"; "metadata": a list of dicts as Wav.get_metadata() returns them (riff and rf64 only).
 .SH FUNCTION
 .B Audio.wav_version_string() \-> str
 .PP
 The version of dr_wav inside miniaudio.
+.SH ENUM
+.B Audio.Format
+.PP
+How samples are stored. F32 is what the library hands out; UNKNOWN is returned for a source without a fixed format. Members: U8 = 1, S16 = 2, S24 = 3, S32 = 4, F32 = 5, UNKNOWN = 0
+.SH ENUM
+.B Audio.PanMode
+.PP
+BALANCE turns the far side down; PAN moves the sound across. Members: BALANCE = 0, PAN = 1
+.SH ENUM
+.B Audio.AttenuationModel
+.PP
+How a sound gets quieter with distance. Members: NONE = 0, INVERSE = 1, LINEAR = 2, EXPONENTIAL = 3
+.SH ENUM
+.B Audio.Positioning
+.PP
+Whether a position is in the world (ABSOLUTE) or relative to the listener. Members: ABSOLUTE = 0, RELATIVE = 1
+.SH ENUM
+.B Audio.SoundFlag
+.PP
+Flags for Sound, SoundGroup and Sound.copy: pass any number of them. Members: STREAM = 1, DECODE = 2, ASYNC = 4, WAIT_INIT = 8, UNKNOWN_LENGTH = 16, LOOPING = 32, NO_DEFAULT_ATTACHMENT = 4096, NO_PITCH = 8192, NO_SPATIALIZATION = 16384
+.SH ENUM
+.B Audio.NodeState
+.PP
+A node outputs sound when STARTED and silence when STOPPED. Members: STARTED = 0, STOPPED = 1
+.SH ENUM
+.B Audio.WaveformType
+.PP
+The shape of a Waveform. Members: SINE = 0, SQUARE = 1, TRIANGLE = 2, SAWTOOTH = 3
+.SH ENUM
+.B Audio.NoiseType
+.PP
+The colour of a Noise. Members: WHITE = 0, PINK = 1, BROWNIAN = 2
+.SH ENUM
+.B Audio.Encoding
+.PP
+A file format a Decoder reads. UNKNOWN detects it from the data. Members: UNKNOWN = 0, WAV = 1, FLAC = 2, MP3 = 3, VORBIS = 4
+.SH ENUM
+.B Audio.Backend
+.PP
+An audio backend (a way to reach the sound hardware). NULL plays and records nothing. Members: WASAPI = 0, DSOUND = 1, WINMM = 2, COREAUDIO = 3, SNDIO = 4, AUDIO4 = 5, OSS = 6, PULSEAUDIO = 7, ALSA = 8, JACK = 9, AAUDIO = 10, OPENSL = 11, WEBAUDIO = 12, NULL = 14
+.SH ENUM
+.B Audio.DeviceType
+.PP
+What a device does: plays, captures, both, or captures what the system plays. Members: PLAYBACK = 1, CAPTURE = 2, DUPLEX = 3, LOOPBACK = 4
+.SH ENUM
+.B Audio.DeviceState
+.PP
+The state of a Device. Members: UNINITIALIZED = 0, STOPPED = 1, STARTED = 2, STARTING = 3, STOPPING = 4
+.SH ENUM
+.B Audio.ResampleAlgorithm
+.PP
+How a Resampler changes the rate. Members: LINEAR = 0
+.SH ENUM
+.B Audio.ChannelMixMode
+.PP
+How channels are mixed when their number changes. Members: RECTANGULAR = 0, SIMPLE = 1
+.SH ENUM
+.B Audio.WavFormat
+.PP
+How the samples of a WAV file are stored (its format tag). OTHER is a tag without a name here. Members: PCM = 1, ADPCM = 2, IEEE_FLOAT = 3, ALAW = 6, MULAW = 7, DVI_ADPCM = 17, OTHER = \-1
+.SH ENUM
+.B Audio.Container
+.PP
+The kind of WAV file: RIFF, big\-endian RIFX, Sony Wave64, 64\-bit RF64 or AIFF. Members: RIFF = 0, RIFX = 1, W64 = 2, RF64 = 3, AIFF = 4
+.SH ENUM
+.B Audio.MetadataType
+.PP
+The kind of a metadata chunk ("type" of the dicts of get_metadata and of the metadata a writer takes). NONE is a chunk this library does not describe. Members: CUE = 1, SMPL = 2, INST = 3, ACID = 4, BEXT = 5, LABEL = 6, NOTE = 7, REGION = 8, INFO = 9, UNKNOWN = 10, NONE = 0
+.SH ENUM
+.B Audio.InfoKey
+.PP
+Which text an "info" metadata chunk holds ("key"). Members: SOFTWARE = 512, COPYRIGHT = 1024, TITLE = 2048, ARTIST = 4096, COMMENT = 8192, DATE = 16384, GENRE = 32768, ALBUM = 65536, TRACKNUMBER = 131072, LOCATION = 262144, ORGANIZATION = 524288, KEYWORDS = 1048576, MEDIUM = 2097152, DESCRIPTION = 4194304
+.SH ENUM
+.B Audio.LoopType
+.PP
+How a sampler loop plays ("type" of an "smpl" loop). Members: FORWARD = 0, PINGPONG = 1, BACKWARD = 2
+.SH ENUM
+.B Audio.ChunkLocation
+.PP
+Where an unknown chunk sits in the file ("location"). Members: TOP_LEVEL = 1, INFO_LIST = 2, ADTL_LIST = 3
 .SH ENUM
 .B Audio.AcidFlag
 .PP
@@ -62,11 +126,11 @@ Flags of the ACID chunk ("flags" of an "acid" metadata dict): a list of members,
 .SH CLASS
 .B Audio.Engine
 .PP
-Mixes sounds and plays them on the default playback device, with 3D positions and listeners. With the option noDevice it plays nothing and read() returns the mixed samples instead (for offline rendering and tests). Owns a resource: released by close(), by `delete`, or when the last reference dies.
+Mixes sounds and plays them on the default playback device, with 3D positions and listeners. With the option no_device it plays nothing and read() returns the mixed samples instead (for offline rendering and tests). Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
 .B Audio.Engine(options?: dict) \-> Engine
 .PP
-options: "sampleRate", "channels" (default: those of the device; required with noDevice), "listeners" (1 to 4, default 1), "noDevice" (bool), "noAutoStart" (bool), "periodFrames", "periodMilliseconds", "volume".
+options: "sample_rate", "channels" (default: those of the device; required with no_device), "listeners" (1 to 4, default 1), "no_device" (bool), "no_auto_start" (bool), "period_frames", "period_milliseconds", "volume".
 .SH METHOD
 .B Engine.close() \-> None
 .PP
@@ -78,11 +142,11 @@ True once the resource was released.
 .SH METHOD
 .B Engine.read_pcm_frames(frames: int) \-> list[float]
 .PP
-Mix and return the next frames (interleaved samples). For an engine made with noDevice.
+Mix and return the next frames (interleaved samples). For an engine made with no_device.
 .SH METHOD
 .B Engine.start() \-> None
 .PP
-Start playback on the device (it starts by itself unless noAutoStart was given).
+Start playback on the device (it starts by itself unless no_auto_start was given).
 .SH METHOD
 .B Engine.stop() \-> None
 .PP
@@ -130,7 +194,7 @@ Sample rate the engine mixes at.
 .SH METHOD
 .B Engine.has_device() \-> bool
 .PP
-True when the engine plays on a device (false with noDevice).
+True when the engine plays on a device (false with no_device).
 .SH METHOD
 .B Engine.get_listener_count() \-> int
 .PP
@@ -172,13 +236,13 @@ Set the world_up of a listener.
 .PP
 The world_up of a listener as [x, y, z].
 .SH METHOD
-.B Engine.listener_set_cone(listener: int, innerAngle: float, outerAngle: float, outerGain: float) \-> None
+.B Engine.listener_set_cone(listener: int, inner_angle: float, outer_angle: float, outer_gain: float) \-> None
 .PP
-The cone of a listener: full volume inside innerAngle, outerGain outside outerAngle (radians).
+The cone of a listener: full volume inside inner_angle, outer_gain outside outer_angle (radians).
 .SH METHOD
 .B Engine.listener_get_cone(listener: int) \-> list[float]
 .PP
-The cone of a listener as [innerAngle, outerAngle, outerGain].
+The cone of a listener as [inner_angle, outer_angle, outer_gain].
 .SH METHOD
 .B Engine.listener_set_enabled(listener: int, on: bool) \-> None
 .PP
@@ -208,11 +272,11 @@ Release the resource now. Safe to call twice.
 .PP
 True once the resource was released.
 .SH METHOD
-.B Node.attach_output_bus(outputBus: int, other: Node, otherInputBus: int) \-> None
+.B Node.attach_output_bus(output_bus: int, other: Node, other_input_bus: int) \-> None
 .PP
 Send this node's output bus into an input bus of another node (of the same engine). A bus has one destination: attaching again moves it.
 .SH METHOD
-.B Node.detach_output_bus(outputBus: int) \-> None
+.B Node.detach_output_bus(output_bus: int) \-> None
 .PP
 Disconnect one output bus.
 .SH METHOD
@@ -244,29 +308,29 @@ Volume of one output bus.
 .PP
 Volume of one output bus.
 .SH METHOD
-.B Node.set_state(state: str) \-> None
+.B Node.set_state(state: NodeState) \-> None
 .PP
-"started" or "stopped": a stopped node outputs silence.
+A NodeState member: a stopped node outputs silence.
 .SH METHOD
-.B Node.get_state() \-> str
+.B Node.get_state() \-> NodeState
 .PP
-"started" or "stopped".
+A NodeState member.
 .SH METHOD
-.B Node.set_state_time(state: str, globalTime: int) \-> None
+.B Node.set_state_time(state: NodeState, global_time: int) \-> None
 .PP
 Change to a state when the engine's clock reaches a time (in frames).
 .SH METHOD
-.B Node.get_state_time(state: str) \-> int
+.B Node.get_state_time(state: NodeState) \-> int
 .PP
 When the node changes to a state, on the engine's clock.
 .SH METHOD
-.B Node.get_state_by_time(globalTime: int) \-> str
+.B Node.get_state_by_time(global_time: int) \-> NodeState
 .PP
 The state the node has at a time on the engine's clock.
 .SH METHOD
-.B Node.get_state_by_time_range(begin: int, end: int) \-> str
+.B Node.get_state_by_time_range(begin: int, end: int) \-> NodeState
 .PP
-"started" when the node is started anywhere in the time range.
+NodeState.STARTED when the node is started anywhere in the time range.
 .SH METHOD
 .B Node.get_time() \-> int
 .PP
@@ -280,9 +344,9 @@ Set the node's own clock.
 .PP
 A node that mixes the sounds put in it, with all the controls of a sound (volume, pan, pitch, 3D position, fades, scheduling). Groups nest. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.SoundGroup(engine: Engine, options?: dict) \-> SoundGroup
+.B Audio.SoundGroup(engine: Engine, parent?: SoundGroup, *flags: SoundFlag) \-> SoundGroup
 .PP
-options: "parent" (a SoundGroup), "noSpatialization" (bool), "noPitch" (bool).
+parent: a group to put this one in (default: the engine's endpoint). flags: SoundFlag members, NO_SPATIALIZATION and NO_PITCH apply to groups.
 .SH METHOD
 .B SoundGroup.start() \-> None
 .PP
@@ -404,29 +468,29 @@ The 3D velocity as [x, y, z].
 .PP
 Direction from the sound to its listener, [x, y, z].
 .SH METHOD
-.B SoundGroup.set_pan_mode(mode: str) \-> None
+.B SoundGroup.set_pan_mode(mode: PanMode) \-> None
 .PP
-"balance" (default: turn one side down) or "pan" (move the sound across).
+PanMode.BALANCE (default: turn one side down) or PanMode.PAN (move the sound across).
 .SH METHOD
-.B SoundGroup.get_pan_mode() \-> str
+.B SoundGroup.get_pan_mode() \-> PanMode
 .PP
-"balance" or "pan".
+A PanMode member.
 .SH METHOD
-.B SoundGroup.set_attenuation_model(model: str) \-> None
+.B SoundGroup.set_attenuation_model(model: AttenuationModel) \-> None
 .PP
-Distance attenuation: "none", "inverse" (default), "linear" or "exponential".
+Distance attenuation: an AttenuationModel member (INVERSE is the default).
 .SH METHOD
-.B SoundGroup.get_attenuation_model() \-> str
+.B SoundGroup.get_attenuation_model() \-> AttenuationModel
 .PP
 The distance attenuation model.
 .SH METHOD
-.B SoundGroup.set_positioning(positioning: str) \-> None
+.B SoundGroup.set_positioning(positioning: Positioning) \-> None
 .PP
-"absolute" (default: in the world) or "relative" (to the listener).
+Positioning.ABSOLUTE (default: in the world) or Positioning.RELATIVE (to the listener).
 .SH METHOD
-.B SoundGroup.get_positioning() \-> str
+.B SoundGroup.get_positioning() \-> Positioning
 .PP
-"absolute" or "relative".
+A Positioning member.
 .SH METHOD
 .B SoundGroup.set_spatialization_enabled(on: bool) \-> None
 .PP
@@ -448,13 +512,13 @@ The pinned listener, or \-1.
 .PP
 The listener the sound is heard by.
 .SH METHOD
-.B SoundGroup.set_cone(innerAngle: float, outerAngle: float, outerGain: float) \-> None
+.B SoundGroup.set_cone(inner_angle: float, outer_angle: float, outer_gain: float) \-> None
 .PP
-Directional cone in radians: full volume inside innerAngle, outerGain outside outerAngle.
+Directional cone in radians: full volume inside inner_angle, outer_gain outside outer_angle.
 .SH METHOD
 .B SoundGroup.get_cone() \-> list[float]
 .PP
-The cone as [innerAngle, outerAngle, outerGain].
+The cone as [inner_angle, outer_angle, outer_gain].
 .SH METHOD
 .B SoundGroup.set_fade_in_pcm_frames(from: float, to: float, frames: int) \-> None
 .PP
@@ -468,19 +532,19 @@ Fade the volume over a time.
 .PP
 The fade's volume now.
 .SH METHOD
-.B SoundGroup.set_start_time_in_pcm_frames(globalTime: int) \-> None
+.B SoundGroup.set_start_time_in_pcm_frames(global_time: int) \-> None
 .PP
 Start when the engine's clock reaches a time in frames.
 .SH METHOD
-.B SoundGroup.set_start_time_in_milliseconds(globalTime: int) \-> None
+.B SoundGroup.set_start_time_in_milliseconds(global_time: int) \-> None
 .PP
 Start when the engine's clock reaches a time in milliseconds.
 .SH METHOD
-.B SoundGroup.set_stop_time_in_pcm_frames(globalTime: int) \-> None
+.B SoundGroup.set_stop_time_in_pcm_frames(global_time: int) \-> None
 .PP
 Stop when the engine's clock reaches a time in frames.
 .SH METHOD
-.B SoundGroup.set_stop_time_in_milliseconds(globalTime: int) \-> None
+.B SoundGroup.set_stop_time_in_milliseconds(global_time: int) \-> None
 .PP
 Stop when the engine's clock reaches a time in milliseconds.
 .SH METHOD
@@ -496,13 +560,13 @@ The sound's own clock in milliseconds.
 .PP
 A sound played by an engine, from a file (WAV, FLAC, MP3, Ogg Vorbis) or from a data source (Decoder, AudioBuffer, Waveform, Noise, PulseWave). It is stopped and released when the last reference goes. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Sound(engine: Engine, source: str | DataSource, options?: dict) \-> Sound
+.B Audio.Sound(engine: Engine, source: str | DataSource, group?: SoundGroup, *flags: SoundFlag) \-> Sound
 .PP
-options: "group" (a SoundGroup), "stream" (read the file while playing instead of loading it), "decode" (decode the whole file when loading), "async" (load in the background), "looping", "noSpatialization", "noPitch", "volume".
+source: a path or a data source. group: the SoundGroup to play in. flags: SoundFlag members, e.g. STREAM (read the file while playing instead of loading it), DECODE (decode the whole file when loading), ASYNC (load in the background), LOOPING, NO_SPATIALIZATION, NO_PITCH.
 .SH METHOD
-.B Sound.copy(options?: dict) \-> Sound
+.B Sound.copy(group?: SoundGroup, *flags: SoundFlag) \-> Sound
 .PP
-A new sound that shares this one's loaded data (cheap for a file loaded whole). options: "group", "noSpatialization", "noPitch".
+A new sound that shares this one's loaded data (cheap for a file loaded whole). group: the SoundGroup to play in. flags: SoundFlag members.
 .SH METHOD
 .B Sound.set_looping(on: bool) \-> None
 .PP
@@ -542,7 +606,7 @@ Length in seconds.
 .SH METHOD
 .B Sound.get_data_format() \-> dict
 .PP
-{"format", "channels", "sampleRate"} of the sound's data.
+{"format", "channels", "sample_rate"} of the sound's data.
 .SH METHOD
 .B Sound.stop_with_fade_in_pcm_frames(frames: int) \-> None
 .PP
@@ -552,19 +616,19 @@ Fade out over a number of frames, then stop.
 .PP
 Fade out over a time, then stop.
 .SH METHOD
-.B Sound.set_fade_start_in_pcm_frames(from: float, to: float, frames: int, globalTime: int) \-> None
+.B Sound.set_fade_start_in_pcm_frames(from: float, to: float, frames: int, global_time: int) \-> None
 .PP
 A fade that begins when the engine's clock reaches a time in frames.
 .SH METHOD
-.B Sound.set_fade_start_in_milliseconds(from: float, to: float, milliseconds: int, globalTime: int) \-> None
+.B Sound.set_fade_start_in_milliseconds(from: float, to: float, milliseconds: int, global_time: int) \-> None
 .PP
 A fade that begins when the engine's clock reaches a time in milliseconds.
 .SH METHOD
-.B Sound.set_stop_time_with_fade_in_pcm_frames(globalTime: int, fadeFrames: int) \-> None
+.B Sound.set_stop_time_with_fade_in_pcm_frames(global_time: int, fade_frames: int) \-> None
 .PP
 Fade out and stop at a time on the engine's clock (frames).
 .SH METHOD
-.B Sound.set_stop_time_with_fade_in_milliseconds(globalTime: int, fadeMilliseconds: int) \-> None
+.B Sound.set_stop_time_with_fade_in_milliseconds(global_time: int, fade_milliseconds: int) \-> None
 .PP
 Fade out and stop at a time on the engine's clock (milliseconds).
 .SH METHOD
@@ -658,13 +722,13 @@ New width and frequency.
 .SH CLASS
 .B Audio.PeakNode
 .PP
-A peaking equalizer: boosts or cuts gainDB around a frequency. It is attached to the engine's endpoint when made; attach sounds to it with Sound.attach_output_bus(0, node, 0). Owns a resource: released by close(), by `delete`, or when the last reference dies.
+A peaking equalizer: boosts or cuts gain_db around a frequency. It is attached to the engine's endpoint when made; attach sounds to it with Sound.attach_output_bus(0, node, 0). Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.PeakNode(engine: Engine, channels: int, gainDB: float, q: float, frequency: float) \-> PeakNode
+.B Audio.PeakNode(engine: Engine, channels: int, gain_db: float, q: float, frequency: float) \-> PeakNode
 .PP
-A peaking equalizer: boosts or cuts gainDB around a frequency.
+A peaking equalizer: boosts or cuts gain_db around a frequency.
 .SH METHOD
-.B PeakNode.reinit(gainDB: float, q: float, frequency: float) \-> None
+.B PeakNode.reinit(gain_db: float, q: float, frequency: float) \-> None
 .PP
 New gain, width and frequency.
 .SH CLASS
@@ -672,11 +736,11 @@ New gain, width and frequency.
 .PP
 A low\-shelf equalizer: boosts or cuts below a frequency. It is attached to the engine's endpoint when made; attach sounds to it with Sound.attach_output_bus(0, node, 0). Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.LoshelfNode(engine: Engine, channels: int, gainDB: float, slope: float, frequency: float) \-> LoshelfNode
+.B Audio.LoshelfNode(engine: Engine, channels: int, gain_db: float, slope: float, frequency: float) \-> LoshelfNode
 .PP
 A low\-shelf equalizer: boosts or cuts below a frequency.
 .SH METHOD
-.B LoshelfNode.reinit(gainDB: float, slope: float, frequency: float) \-> None
+.B LoshelfNode.reinit(gain_db: float, slope: float, frequency: float) \-> None
 .PP
 New gain, slope and frequency.
 .SH CLASS
@@ -684,21 +748,21 @@ New gain, slope and frequency.
 .PP
 A high\-shelf equalizer: boosts or cuts above a frequency. It is attached to the engine's endpoint when made; attach sounds to it with Sound.attach_output_bus(0, node, 0). Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.HishelfNode(engine: Engine, channels: int, gainDB: float, slope: float, frequency: float) \-> HishelfNode
+.B Audio.HishelfNode(engine: Engine, channels: int, gain_db: float, slope: float, frequency: float) \-> HishelfNode
 .PP
 A high\-shelf equalizer: boosts or cuts above a frequency.
 .SH METHOD
-.B HishelfNode.reinit(gainDB: float, slope: float, frequency: float) \-> None
+.B HishelfNode.reinit(gain_db: float, slope: float, frequency: float) \-> None
 .PP
 New gain, slope and frequency.
 .SH CLASS
 .B Audio.DelayNode
 .PP
-An echo: the input comes back after delayFrames, each repeat decay times quieter. It is attached to the engine's endpoint when made; attach sounds to it with Sound.attach_output_bus(0, node, 0). Owns a resource: released by close(), by `delete`, or when the last reference dies.
+An echo: the input comes back after delay_frames, each repeat decay times quieter. It is attached to the engine's endpoint when made; attach sounds to it with Sound.attach_output_bus(0, node, 0). Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.DelayNode(engine: Engine, channels: int, delayFrames: int, decay: float) \-> DelayNode
+.B Audio.DelayNode(engine: Engine, channels: int, delay_frames: int, decay: float) \-> DelayNode
 .PP
-An echo: the input comes back after delayFrames, each repeat decay times quieter.
+An echo: the input comes back after delay_frames, each repeat decay times quieter.
 .SH METHOD
 .B DelayNode.set_wet(value: float) \-> None
 .PP
@@ -774,7 +838,7 @@ Length in seconds; \-1 when unknown.
 .SH METHOD
 .B DataSource.get_data_format() \-> dict
 .PP
-{"format", "channels", "sampleRate"}.
+{"format", "channels", "sample_rate"}.
 .SH METHOD
 .B DataSource.set_looping(on: bool) \-> None
 .PP
@@ -810,7 +874,15 @@ Reads a WAV, FLAC, MP3 or Ogg Vorbis file (or its bytes) as float samples, conve
 .SH CONSTRUCTOR
 .B Audio.Decoder(input: str | list[int], options?: dict) \-> Decoder
 .PP
-input is a path, or the bytes of a file. options: "channels", "sampleRate" (default: those of the file), "encoding" ("wav", "flac", "mp3", "vorbis": skip format detection).
+input is a path, or the bytes of a file. options: "channels", "sample_rate" (default: those of the file), "encoding" (an Encoding member: WAV, FLAC, MP3 or VORBIS skips format detection).
+.SH STATIC
+.B Decoder.decode_file(path: str, options?: dict) \-> dict
+.PP
+Decode a whole file: {"samples", "frames", "channels", "sample_rate"}. options as for Decoder.
+.SH STATIC
+.B Decoder.decode_memory(bytes: list[int], options?: dict) \-> dict
+.PP
+Decode the bytes of a whole file. Same result as decode_file.
 .SH METHOD
 .B Decoder.get_available_frames() \-> int
 .PP
@@ -820,9 +892,9 @@ Frames left to read.
 .PP
 Samples held in memory, readable and playable like a file. Its samples can be read back and changed. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.AudioBuffer(samples: list[float], channels: int, sampleRate?: int) \-> AudioBuffer
+.B Audio.AudioBuffer(samples: list[float], channels: int, sample_rate?: int) \-> AudioBuffer
 .PP
-A buffer holding a copy of interleaved samples (sampleRate default 48000).
+A buffer holding a copy of interleaved samples (sample_rate default 48000).
 .SH METHOD
 .B AudioBuffer.at_end() \-> bool
 .PP
@@ -836,7 +908,7 @@ Frames left to read.
 .PP
 All the samples in the buffer, whatever the reading position.
 .SH METHOD
-.B AudioBuffer.set_samples(samples: list[float], firstFrame?: int) \-> None
+.B AudioBuffer.set_samples(samples: list[float], first_frame?: int) \-> None
 .PP
 Overwrite samples in place, from a frame on (default 0). The buffer does not grow.
 .SH CLASS
@@ -844,9 +916,9 @@ Overwrite samples in place, from a frame on (default 0). The buffer does not gro
 .PP
 An endless sine, square, triangle or sawtooth wave. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Waveform(type: str, amplitude: float, frequency: float, options?: dict) \-> Waveform
+.B Audio.Waveform(type: WaveformType, amplitude: float, frequency: float, options?: dict) \-> Waveform
 .PP
-type: "sine", "square", "triangle" or "sawtooth"; frequency in Hz. options: "channels" (default 2), "sampleRate" (default 48000).
+type: a WaveformType member; frequency in Hz. options: "channels" (default 2), "sample_rate" (default 48000).
 .SH METHOD
 .B Waveform.set_amplitude(amplitude: float) \-> None
 .PP
@@ -856,9 +928,9 @@ Peak level.
 .PP
 Frequency in Hz.
 .SH METHOD
-.B Waveform.set_type(type: str) \-> None
+.B Waveform.set_type(type: WaveformType) \-> None
 .PP
-"sine", "square", "triangle" or "sawtooth".
+A WaveformType member.
 .SH METHOD
 .B Waveform.set_sample_rate(rate: int) \-> None
 .PP
@@ -868,9 +940,9 @@ Sample rate.
 .PP
 Endless white, pink or brownian noise. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Noise(type: str, amplitude: float, options?: dict) \-> Noise
+.B Audio.Noise(type: NoiseType, amplitude: float, options?: dict) \-> Noise
 .PP
-type: "white", "pink" or "brownian". options: "channels" (default 2), "seed" (default 0: the same noise every time).
+type: a NoiseType member. options: "channels" (default 2), "seed" (default 0: the same noise every time).
 .SH METHOD
 .B Noise.set_amplitude(amplitude: float) \-> None
 .PP
@@ -880,17 +952,17 @@ Peak level.
 .PP
 Start a new noise sequence.
 .SH METHOD
-.B Noise.set_type(type: str) \-> None
+.B Noise.set_type(type: NoiseType) \-> None
 .PP
-"white", "pink" or "brownian".
+A NoiseType member.
 .SH CLASS
 .B Audio.PulseWave
 .PP
 An endless pulse wave: a square wave whose high part lasts a chosen share of each period. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.PulseWave(dutyCycle: float, amplitude: float, frequency: float, options?: dict) \-> PulseWave
+.B Audio.PulseWave(duty_cycle: float, amplitude: float, frequency: float, options?: dict) \-> PulseWave
 .PP
-dutyCycle from 0 to 1 (0.5 is a square wave). options: "channels" (default 2), "sampleRate" (default 48000).
+duty_cycle from 0 to 1 (0.5 is a square wave). options: "channels" (default 2), "sample_rate" (default 48000).
 .SH METHOD
 .B PulseWave.set_amplitude(amplitude: float) \-> None
 .PP
@@ -900,7 +972,7 @@ Peak level.
 .PP
 Frequency in Hz.
 .SH METHOD
-.B PulseWave.set_duty_cycle(dutyCycle: float) \-> None
+.B PulseWave.set_duty_cycle(duty_cycle: float) \-> None
 .PP
 Share of each period that is high, 0 to 1.
 .SH METHOD
@@ -914,7 +986,7 @@ Writes samples to a WAV file. The file is finished when the encoder goes (or on 
 .SH CONSTRUCTOR
 .B Audio.Encoder(path: str, options: dict) \-> Encoder
 .PP
-options: "channels", "sampleRate" (both required), "format": how samples are stored, "s16" (default), "s24", "s32", "u8" or "f32".
+options: "channels", "sample_rate" (both required), "format": how samples are stored, a Format member (S16 is the default; U8, S24, S32 or F32).
 .SH METHOD
 .B Encoder.close() \-> None
 .PP
@@ -932,9 +1004,17 @@ Append interleaved float samples (from \-1 to 1); returns the frames written.
 .PP
 The audio system: which backend is used, and the devices it has. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Context(backends?: str | list[str]) \-> Context
+.B Audio.Context(backends?: Backend | list[Backend]) \-> Context
 .PP
-A context on the first backend that works, or on those named, in order: "pulseaudio", "alsa", "jack", "oss", "wasapi", "coreaudio", "null" (no hardware), ...
+A context on the first backend that works, or on those named, in order (Backend.PULSEAUDIO, Backend.ALSA, Backend.NULL for no hardware, ...).
+.SH STATIC
+.B Context.get_backend_name(backend: Backend) \-> str
+.PP
+The display name of a backend, such as "PulseAudio".
+.SH STATIC
+.B Context.get_enabled_backends() \-> list[Backend]
+.PP
+The backends compiled into this library for this system.
 .SH METHOD
 .B Context.close() \-> None
 .PP
@@ -944,13 +1024,13 @@ Release the resource now. Safe to call twice.
 .PP
 True once the resource was released.
 .SH METHOD
-.B Context.get_backend_name() \-> str
+.B Context.get_backend() \-> Backend
 .PP
 The backend in use.
 .SH METHOD
 .B Context.get_devices() \-> dict
 .PP
-{"playback": [...], "capture": [...]}, each device a dict {"name", "isDefault", "index"}.
+{"playback": [...], "capture": [...]}, each device a dict {"name", "is_default", "index"}.
 .SH METHOD
 .B Context.is_loopback_supported() \-> bool
 .PP
@@ -960,9 +1040,9 @@ True when the backend can capture what is being played.
 .PP
 A playback, capture, duplex or loopback device. Playback plays what write() queues; capture keeps what it hears for read(). The device stops and closes when it goes. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Device(type: str, options?: dict) \-> Device
+.B Audio.Device(type: DeviceType, options?: dict) \-> Device
 .PP
-type: "playback", "capture", "duplex" (both) or "loopback" (capture what the system plays). options: "channels" (default 2), "captureChannels" (default: channels), "sampleRate" (default 48000), "bufferFrames" (size of each queue, default 1 second), "periodFrames", "backends" (as for Context), "playbackDevice", "captureDevice" (the index from Context.get_devices for those backends).
+type: DeviceType.PLAYBACK, CAPTURE, DUPLEX (both) or LOOPBACK (capture what the system plays). options: "channels" (default 2), "capture_channels" (default: channels), "sample_rate" (default 48000), "buffer_frames" (size of each queue, default 1 second), "period_frames", "backends" (as for Context, Backend members), "playback_device", "capture_device" (the index from Context.get_devices for those backends).
 .SH METHOD
 .B Device.close() \-> None
 .PP
@@ -984,17 +1064,17 @@ Stop the device.
 .PP
 True while running.
 .SH METHOD
-.B Device.get_state() \-> str
+.B Device.get_state() \-> DeviceState
 .PP
-"stopped", "starting", "started" or "stopping".
+A DeviceState member.
 .SH METHOD
 .B Device.write(samples: list[float]) \-> int
 .PP
 Queue interleaved samples for playback; returns how many frames fitted (the rest did not: wait and write it again).
 .SH METHOD
-.B Device.read(maxFrames?: int) \-> list[float]
+.B Device.read(max_frames?: int) \-> list[float]
 .PP
-Take captured samples (interleaved), up to maxFrames (default: all that are waiting).
+Take captured samples (interleaved), up to max_frames (default: all that are waiting).
 .SH METHOD
 .B Device.get_queued_frames() \-> int
 .PP
@@ -1036,9 +1116,9 @@ Device volume in decibels (0 or less).
 .PP
 Device volume in decibels.
 .SH METHOD
-.B Device.get_name(side?: str) \-> str
+.B Device.get_name(side?: DeviceType) \-> str
 .PP
-The name of the device: side "playback" (default for a playback device) or "capture".
+The name of the device: side DeviceType.PLAYBACK (default for a playback device) or DeviceType.CAPTURE.
 .SH METHOD
 .B Device.get_sample_rate() \-> int
 .PP
@@ -1048,7 +1128,7 @@ The sample rate of the samples written and read.
 .PP
 Channels of the playback side (or of capture for a capture device).
 .SH METHOD
-.B Device.get_backend_name() \-> str
+.B Device.get_backend() \-> Backend
 .PP
 The backend the device runs on.
 .SH CLASS
@@ -1084,7 +1164,7 @@ New coefficients; the filter's state is kept.
 .PP
 A low\-pass filter (Butterworth), order 1 to 8 (default 2). Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Lpf(channels: int, sampleRate: int, cutoff: float, order?: int) \-> Lpf
+.B Audio.Lpf(channels: int, sample_rate: int, cutoff: float, order?: int) \-> Lpf
 .PP
 A low\-pass filter (Butterworth), order 1 to 8 (default 2).
 .SH METHOD
@@ -1100,7 +1180,7 @@ New cutoff (the order stays).
 .PP
 A high\-pass filter, order 1 to 8 (default 2). Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Hpf(channels: int, sampleRate: int, cutoff: float, order?: int) \-> Hpf
+.B Audio.Hpf(channels: int, sample_rate: int, cutoff: float, order?: int) \-> Hpf
 .PP
 A high\-pass filter, order 1 to 8 (default 2).
 .SH METHOD
@@ -1116,7 +1196,7 @@ New cutoff (the order stays).
 .PP
 A band\-pass filter around a frequency, even order 2 to 8 (default 2). Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Bpf(channels: int, sampleRate: int, cutoff: float, order?: int) \-> Bpf
+.B Audio.Bpf(channels: int, sample_rate: int, cutoff: float, order?: int) \-> Bpf
 .PP
 A band\-pass filter around a frequency, even order 2 to 8 (default 2).
 .SH METHOD
@@ -1132,7 +1212,7 @@ New frequency (the order stays).
 .PP
 A notch filter: removes one frequency. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Notch(channels: int, sampleRate: int, q: float, frequency: float) \-> Notch
+.B Audio.Notch(channels: int, sample_rate: int, q: float, frequency: float) \-> Notch
 .PP
 A notch filter: removes one frequency.
 .SH METHOD
@@ -1148,7 +1228,7 @@ New width and frequency.
 .PP
 A peaking equalizer. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Peak(channels: int, sampleRate: int, gainDB: float, q: float, frequency: float) \-> Peak
+.B Audio.Peak(channels: int, sample_rate: int, gain_db: float, q: float, frequency: float) \-> Peak
 .PP
 A peaking equalizer.
 .SH METHOD
@@ -1156,7 +1236,7 @@ A peaking equalizer.
 .PP
 Filter interleaved samples.
 .SH METHOD
-.B Peak.reinit(gainDB: float, q: float, frequency: float) \-> None
+.B Peak.reinit(gain_db: float, q: float, frequency: float) \-> None
 .PP
 New gain, width and frequency.
 .SH CLASS
@@ -1164,7 +1244,7 @@ New gain, width and frequency.
 .PP
 A low\-shelf equalizer. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Loshelf(channels: int, sampleRate: int, gainDB: float, slope: float, frequency: float) \-> Loshelf
+.B Audio.Loshelf(channels: int, sample_rate: int, gain_db: float, slope: float, frequency: float) \-> Loshelf
 .PP
 A low\-shelf equalizer.
 .SH METHOD
@@ -1172,7 +1252,7 @@ A low\-shelf equalizer.
 .PP
 Filter interleaved samples.
 .SH METHOD
-.B Loshelf.reinit(gainDB: float, slope: float, frequency: float) \-> None
+.B Loshelf.reinit(gain_db: float, slope: float, frequency: float) \-> None
 .PP
 New gain, slope and frequency.
 .SH CLASS
@@ -1180,7 +1260,7 @@ New gain, slope and frequency.
 .PP
 A high\-shelf equalizer. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Hishelf(channels: int, sampleRate: int, gainDB: float, slope: float, frequency: float) \-> Hishelf
+.B Audio.Hishelf(channels: int, sample_rate: int, gain_db: float, slope: float, frequency: float) \-> Hishelf
 .PP
 A high\-shelf equalizer.
 .SH METHOD
@@ -1188,7 +1268,7 @@ A high\-shelf equalizer.
 .PP
 Filter interleaved samples.
 .SH METHOD
-.B Hishelf.reinit(gainDB: float, slope: float, frequency: float) \-> None
+.B Hishelf.reinit(gain_db: float, slope: float, frequency: float) \-> None
 .PP
 New gain, slope and frequency.
 .SH CLASS
@@ -1196,9 +1276,9 @@ New gain, slope and frequency.
 .PP
 An echo on a list of samples. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Delay(channels: int, sampleRate: int, delayFrames: int, decay: float) \-> Delay
+.B Audio.Delay(channels: int, sample_rate: int, delay_frames: int, decay: float) \-> Delay
 .PP
-The input comes back after delayFrames, each repeat decay times quieter.
+The input comes back after delay_frames, each repeat decay times quieter.
 .SH METHOD
 .B Delay.process_pcm_frames(samples: list[float]) \-> list[float]
 .PP
@@ -1232,9 +1312,9 @@ How much quieter each repeat is.
 .PP
 Applies a gain per channel, smoothed over a number of frames so changes do not click. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Gainer(channels: int, smoothFrames: int) \-> Gainer
+.B Audio.Gainer(channels: int, smooth_frames: int) \-> Gainer
 .PP
-smoothFrames: how long a gain change takes.
+smooth_frames: how long a gain change takes.
 .SH METHOD
 .B Gainer.process_pcm_frames(samples: list[float]) \-> list[float]
 .PP
@@ -1260,9 +1340,9 @@ The volume on top of the gains.
 .PP
 Moves a stereo signal left or right. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Panner(channels: int, mode?: str) \-> Panner
+.B Audio.Panner(channels: int, mode?: PanMode) \-> Panner
 .PP
-mode: "balance" (default) or "pan".
+mode: PanMode.BALANCE (default) or PanMode.PAN.
 .SH METHOD
 .B Panner.process_pcm_frames(samples: list[float]) \-> list[float]
 .PP
@@ -1276,19 +1356,19 @@ From \-1 (left) to 1 (right).
 .PP
 The pan.
 .SH METHOD
-.B Panner.set_mode(mode: str) \-> None
+.B Panner.set_mode(mode: PanMode) \-> None
 .PP
-"balance" or "pan".
+A PanMode member.
 .SH METHOD
-.B Panner.get_mode() \-> str
+.B Panner.get_mode() \-> PanMode
 .PP
-"balance" or "pan".
+A PanMode member.
 .SH CLASS
 .B Audio.Fader
 .PP
 Fades the volume of a signal from one level to another over a number of frames. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Fader(channels: int, sampleRate: int) \-> Fader
+.B Audio.Fader(channels: int, sample_rate: int) \-> Fader
 .PP
 A fader at full volume.
 .SH METHOD
@@ -1296,9 +1376,9 @@ A fader at full volume.
 .PP
 Apply the fade.
 .SH METHOD
-.B Fader.set_fade(from: float, to: float, frames: int, startOffset?: int) \-> None
+.B Fader.set_fade(from: float, to: float, frames: int, start_offset?: int) \-> None
 .PP
-Fade from one volume to another over a number of frames; from \-1 starts at the current volume. startOffset delays the start by that many frames.
+Fade from one volume to another over a number of frames; from \-1 starts at the current volume. start_offset delays the start by that many frames.
 .SH METHOD
 .B Fader.get_current_volume() \-> float
 .PP
@@ -1352,13 +1432,13 @@ Set the world_up.
 .PP
 The world_up as [x, y, z].
 .SH METHOD
-.B SpatializerListener.set_cone(innerAngle: float, outerAngle: float, outerGain: float) \-> None
+.B SpatializerListener.set_cone(inner_angle: float, outer_angle: float, outer_gain: float) \-> None
 .PP
 The listener's cone in radians.
 .SH METHOD
 .B SpatializerListener.get_cone() \-> list[float]
 .PP
-[innerAngle, outerAngle, outerGain].
+[inner_angle, outer_angle, outer_gain].
 .SH METHOD
 .B SpatializerListener.set_speed_of_sound(speed: float) \-> None
 .PP
@@ -1380,13 +1460,13 @@ True when enabled.
 .PP
 Places a signal in 3D relative to a SpatializerListener: distance attenuation, direction, cones, Doppler. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Spatializer(channelsIn: int, channelsOut: int) \-> Spatializer
+.B Audio.Spatializer(channels_in: int, channels_out: int) \-> Spatializer
 .PP
-A spatializer from channelsIn to channelsOut.
+A spatializer from channels_in to channels_out.
 .SH METHOD
 .B Spatializer.process_pcm_frames(listener: SpatializerListener, samples: list[float]) \-> list[float]
 .PP
-Spatialize interleaved samples (channelsIn) for a listener; the result has channelsOut channels.
+Spatialize interleaved samples (channels_in) for a listener; the result has channels_out channels.
 .SH METHOD
 .B Spatializer.set_position(x: float, y: float, z: float) \-> None
 .PP
@@ -1468,29 +1548,29 @@ Strength of the cone's attenuation.
 .PP
 Strength of the cone's attenuation.
 .SH METHOD
-.B Spatializer.set_attenuation_model(model: str) \-> None
+.B Spatializer.set_attenuation_model(model: AttenuationModel) \-> None
 .PP
-"none", "inverse", "linear" or "exponential".
+An AttenuationModel member.
 .SH METHOD
-.B Spatializer.get_attenuation_model() \-> str
+.B Spatializer.get_attenuation_model() \-> AttenuationModel
 .PP
 The attenuation model.
 .SH METHOD
-.B Spatializer.set_positioning(positioning: str) \-> None
+.B Spatializer.set_positioning(positioning: Positioning) \-> None
 .PP
-"absolute" or "relative".
+A Positioning member.
 .SH METHOD
-.B Spatializer.get_positioning() \-> str
+.B Spatializer.get_positioning() \-> Positioning
 .PP
-"absolute" or "relative".
+A Positioning member.
 .SH METHOD
-.B Spatializer.set_cone(innerAngle: float, outerAngle: float, outerGain: float) \-> None
+.B Spatializer.set_cone(inner_angle: float, outer_angle: float, outer_gain: float) \-> None
 .PP
 The source's cone in radians.
 .SH METHOD
 .B Spatializer.get_cone() \-> list[float]
 .PP
-[innerAngle, outerAngle, outerGain].
+[inner_angle, outer_angle, outer_gain].
 .SH METHOD
 .B Spatializer.set_master_volume(volume: float) \-> None
 .PP
@@ -1498,31 +1578,31 @@ Volume on top of the spatialization.
 .SH METHOD
 .B Spatializer.get_input_channels() \-> int
 .PP
-channelsIn.
+channels_in.
 .SH METHOD
 .B Spatializer.get_output_channels() \-> int
 .PP
-channelsOut.
+channels_out.
 .SH CLASS
 .B Audio.Resampler
 .PP
 Changes the sample rate of a signal, in pieces. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Resampler(channels: int, rateIn: int, rateOut: int, options?: dict) \-> Resampler
+.B Audio.Resampler(channels: int, rate_in: int, rate_out: int, options?: dict) \-> Resampler
 .PP
-options: "algorithm" ("linear"), "order" (low\-pass order of the linear resampler, 0 to 8, default 4).
+options: "algorithm" (a ResampleAlgorithm member), "order" (low\-pass order of the linear resampler, 0 to 8, default 4).
 .SH METHOD
 .B Resampler.process_pcm_frames(samples: list[float]) \-> list[float]
 .PP
-Resample interleaved samples; the result has about rateOut/rateIn as many frames (a few are held back between calls).
+Resample interleaved samples; the result has about rate_out/rate_in as many frames (a few are held back between calls).
 .SH METHOD
-.B Resampler.set_rate(rateIn: int, rateOut: int) \-> None
+.B Resampler.set_rate(rate_in: int, rate_out: int) \-> None
 .PP
 New rates.
 .SH METHOD
 .B Resampler.set_rate_ratio(ratio: float) \-> None
 .PP
-New ratio rateIn / rateOut.
+New ratio rate_in / rate_out.
 .SH METHOD
 .B Resampler.get_input_latency() \-> int
 .PP
@@ -1532,11 +1612,11 @@ Frames of delay on the input side.
 .PP
 Frames of delay on the output side.
 .SH METHOD
-.B Resampler.get_expected_output_frame_count(inputFrames: int) \-> int
+.B Resampler.get_expected_output_frame_count(input_frames: int) \-> int
 .PP
 Frames a call with this many input frames makes.
 .SH METHOD
-.B Resampler.get_required_input_frame_count(outputFrames: int) \-> int
+.B Resampler.get_required_input_frame_count(output_frames: int) \-> int
 .PP
 Input frames needed for this many output frames.
 .SH METHOD
@@ -1548,9 +1628,9 @@ Forget the held\-back frames.
 .PP
 Changes the number of channels (mono to stereo, 5.1 to stereo, ...). Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.ChannelConverter(channelsIn: int, channelsOut: int, mixMode?: str) \-> ChannelConverter
+.B Audio.ChannelConverter(channels_in: int, channels_out: int, mix_mode?: ChannelMixMode) \-> ChannelConverter
 .PP
-mixMode: "rectangular" (default: mix by speaker position) or "simple" (drop or copy channels).
+mix_mode: ChannelMixMode.RECTANGULAR (default: mix by speaker position) or SIMPLE (drop or copy channels).
 .SH METHOD
 .B ChannelConverter.process_pcm_frames(samples: list[float]) \-> list[float]
 .PP
@@ -1560,21 +1640,21 @@ Convert interleaved samples.
 .PP
 Changes channels and sample rate in one step. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.DataConverter(channelsIn: int, channelsOut: int, rateIn: int, rateOut: int, options?: dict) \-> DataConverter
+.B Audio.DataConverter(channels_in: int, channels_out: int, rate_in: int, rate_out: int, options?: dict) \-> DataConverter
 .PP
-options: "mixMode" ("rectangular", "simple"), "allowDynamicSampleRate" (bool: lets set_rate be used later).
+options: "mix_mode" (a ChannelMixMode member), "allow_dynamic_sample_rate" (bool: lets set_rate be used later).
 .SH METHOD
 .B DataConverter.process_pcm_frames(samples: list[float]) \-> list[float]
 .PP
 Convert interleaved samples.
 .SH METHOD
-.B DataConverter.set_rate(rateIn: int, rateOut: int) \-> None
+.B DataConverter.set_rate(rate_in: int, rate_out: int) \-> None
 .PP
-New rates (needs allowDynamicSampleRate).
+New rates (needs allow_dynamic_sample_rate).
 .SH METHOD
 .B DataConverter.set_rate_ratio(ratio: float) \-> None
 .PP
-New ratio (needs allowDynamicSampleRate).
+New ratio (needs allow_dynamic_sample_rate).
 .SH METHOD
 .B DataConverter.get_input_latency() \-> int
 .PP
@@ -1616,17 +1696,17 @@ Frames per second.
 .PP
 Bits per sample as stored.
 .SH METHOD
-.B Wav.get_format() \-> str
+.B Wav.get_format() \-> WavFormat
 .PP
-How samples are stored: "pcm", "ieee_float", "alaw", "mulaw", "adpcm", "dvi_adpcm" or "other" (an extensible file is translated to its real format).
+How samples are stored, a WavFormat member (OTHER for a format dr_wav has no name for; an extensible file is translated to its real format).
 .SH METHOD
-.B Wav.get_container() \-> str
+.B Wav.get_container() \-> Container
 .PP
-"riff", "rifx", "w64", "rf64" or "aiff".
+A Container member.
 .SH METHOD
 .B Wav.get_fmt() \-> dict
 .PP
-The fmt chunk as stored: formatTag, channels, sampleRate, avgBytesPerSec, blockAlign, bitsPerSample, extendedSize, validBitsPerSample, channelMask, subFormat (16 bytes).
+The fmt chunk as stored: format_tag, channels, sample_rate, avg_bytes_per_sec, block_align, bits_per_sample, extended_size, valid_bits_per_sample, channel_mask, sub_format (16 bytes).
 .SH METHOD
 .B Wav.get_length_in_pcm_frames() \-> int
 .PP
@@ -1666,7 +1746,11 @@ Writes a WAV file, or WAV bytes in memory, in any format and container dr_wav wr
 .SH CONSTRUCTOR
 .B Audio.WavWriter(target: str | None, options: dict) \-> WavWriter
 .PP
-target: a path, or None to write into memory (finish() returns the bytes). options: "channels" and "sampleRate" (required), "format": "pcm" (default), "ieee_float", "alaw" or "mulaw"; "bitsPerSample": 8, 16 (default for pcm), 24, 32 (default for ieee_float) or 64; "container": "riff" (default), "w64" or "rf64"; "metadata": a list of dicts as Wav.get_metadata() returns them (riff and rf64 only).
+target: a path, or None to write into memory (finish() returns the bytes). options: "channels" and "sample_rate" (required), "format": a WavFormat member, PCM (default), IEEE_FLOAT, ALAW or MULAW; "bits_per_sample": 8, 16 (default for PCM), 24, 32 (default for IEEE_FLOAT) or 64; "container": a Container member, RIFF (default), W64 or RF64; "metadata": a list of dicts as Wav.get_metadata() returns them (riff and rf64 only).
+.SH STATIC
+.B WavWriter.target_write_size_bytes(options: dict, frames: int) \-> int
+.PP
+The size in bytes of a WAV file with this many frames. options: "channels" and "sample_rate" (required), "format": a WavFormat member, PCM (default), IEEE_FLOAT, ALAW or MULAW; "bits_per_sample": 8, 16 (default for PCM), 24, 32 (default for IEEE_FLOAT) or 64; "container": a Container member, RIFF (default), W64 or RF64; "metadata": a list of dicts as Wav.get_metadata() returns them (riff and rf64 only).
 .SH METHOD
 .B WavWriter.close() \-> None
 .PP

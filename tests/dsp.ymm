@@ -13,8 +13,8 @@ define function tail(samples, n): {
 }
 
 define function main(): {
-    let high = Audio.Waveform("sine", 1.0, 8000.0, {"channels": 1, "sampleRate": 48000}).read_pcm_frames(4800)
-    let low = Audio.Waveform("sine", 1.0, 100.0, {"channels": 1, "sampleRate": 48000}).read_pcm_frames(4800)
+    let high = Audio.Waveform(Audio.WaveformType.SINE, 1.0, 8000.0, {"channels": 1, "sample_rate": 48000}).read_pcm_frames(4800)
+    let low = Audio.Waveform(Audio.WaveformType.SINE, 1.0, 100.0, {"channels": 1, "sample_rate": 48000}).read_pcm_frames(4800)
 
     let lp = Audio.Lpf(1, 48000, 500.0, 4)
     println(peak(tail(lp.process_pcm_frames(high), 2400)) < 0.01, peak(tail(Audio.Lpf(1, 48000, 500.0).process_pcm_frames(low), 2400)) > 0.9)
@@ -53,10 +53,10 @@ define function main(): {
     g.set_master_volume(0.5)
     println(g.get_master_volume(), g.process_pcm_frames([1.0, 1.0]))
 
-    let p = Audio.Panner(2, "pan")
+    let p = Audio.Panner(2, Audio.PanMode.PAN)
     p.set_pan(1.0)
     let panned = p.process_pcm_frames([1.0, 1.0])
-    println(panned[0] < panned[1], p.get_pan(), p.get_mode())
+    println(panned[0] < panned[1], p.get_pan(), p.get_mode() === Audio.PanMode.PAN)
 
     let f = Audio.Fader(1, 48000)
     f.set_fade(1.0, 0.0, 4)
@@ -74,8 +74,8 @@ define function main(): {
     far.process_pcm_frames(listener, tone)
     let pn = peak(near.process_pcm_frames(listener, tone))
     let pf = peak(far.process_pcm_frames(listener, tone))
-    println(pn > pf, length(near.process_pcm_frames(listener, [0.0, 0.0])), near.get_position(), near.get_attenuation_model(), listener.get_speed_of_sound() > 300.0, listener.is_enabled())
-    far.set_attenuation_model("none")
+    println(pn > pf, length(near.process_pcm_frames(listener, [0.0, 0.0])), near.get_position(), near.get_attenuation_model() === Audio.AttenuationModel.INVERSE, listener.get_speed_of_sound() > 300.0, listener.is_enabled())
+    far.set_attenuation_model(Audio.AttenuationModel.NONE)
     far.process_pcm_frames(listener, tone)
     println(peak(far.process_pcm_frames(listener, tone)) > pf)
 
@@ -87,7 +87,7 @@ define function main(): {
     println(length(r.process_pcm_frames(low[:100])) >= 190)
     let cc = Audio.ChannelConverter(1, 2)
     println(cc.process_pcm_frames([0.5, -0.5]))
-    let down = Audio.ChannelConverter(2, 1, "simple")
+    let down = Audio.ChannelConverter(2, 1, Audio.ChannelMixMode.SIMPLE)
     println(down.process_pcm_frames([0.25, 0.75]))
     let dc = Audio.DataConverter(1, 2, 48000, 24000)
     println(length(dc.process_pcm_frames(low)) >= 4780)

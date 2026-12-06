@@ -4,11 +4,21 @@ namespace yaudio {
 std::unique_ptr<Caller> callFn;
 Class *engineClass = nullptr, *nodeClass = nullptr, *groupClass = nullptr, *soundClass = nullptr, *sourceClass = nullptr;
 
-const std::vector<std::pair<const char *, ma_pan_mode>> PAN_MODES{{"balance", ma_pan_mode_balance}, {"pan", ma_pan_mode_pan}};
-const std::vector<std::pair<const char *, ma_attenuation_model>> ATTENUATION{{"none", ma_attenuation_model_none}, {"inverse", ma_attenuation_model_inverse}, {"linear", ma_attenuation_model_linear}, {"exponential", ma_attenuation_model_exponential}};
-const std::vector<std::pair<const char *, ma_positioning>> POSITIONING{{"absolute", ma_positioning_absolute}, {"relative", ma_positioning_relative}};
-const std::vector<std::pair<const char *, ma_node_state>> NODE_STATES{{"started", ma_node_state_started}, {"stopped", ma_node_state_stopped}};
+const EnumTable<ma_pan_mode> PAN_MODES{{"balance", ma_pan_mode_balance}, {"pan", ma_pan_mode_pan}};
+const EnumTable<ma_attenuation_model> ATTENUATION{{"none", ma_attenuation_model_none}, {"inverse", ma_attenuation_model_inverse}, {"linear", ma_attenuation_model_linear}, {"exponential", ma_attenuation_model_exponential}};
+const EnumTable<ma_positioning> POSITIONING{{"absolute", ma_positioning_absolute}, {"relative", ma_positioning_relative}};
+const EnumTable<ma_node_state> NODE_STATES{{"started", ma_node_state_started}, {"stopped", ma_node_state_stopped}};
 
+void registerEnums(Module &m) {
+	defEnum(m, "Format", "How samples are stored. F32 is what the library hands out; UNKNOWN is returned for a source without a fixed format.", FORMATS, {{"UNKNOWN", ma_format_unknown}});
+	defEnum(m, "PanMode", "BALANCE turns the far side down; PAN moves the sound across.", PAN_MODES);
+	defEnum(m, "AttenuationModel", "How a sound gets quieter with distance.", ATTENUATION);
+	defEnum(m, "Positioning", "Whether a position is in the world (ABSOLUTE) or relative to the listener.", POSITIONING);
+	m.enumeration("SoundFlag", "Flags for Sound, SoundGroup and Sound.copy: pass any number of them.",
+	              {{"STREAM", MA_SOUND_FLAG_STREAM}, {"DECODE", MA_SOUND_FLAG_DECODE}, {"ASYNC", MA_SOUND_FLAG_ASYNC}, {"WAIT_INIT", MA_SOUND_FLAG_WAIT_INIT}, {"UNKNOWN_LENGTH", MA_SOUND_FLAG_UNKNOWN_LENGTH},
+	               {"LOOPING", MA_SOUND_FLAG_LOOPING}, {"NO_DEFAULT_ATTACHMENT", MA_SOUND_FLAG_NO_DEFAULT_ATTACHMENT}, {"NO_PITCH", MA_SOUND_FLAG_NO_PITCH}, {"NO_SPATIALIZATION", MA_SOUND_FLAG_NO_SPATIALIZATION}});
+	defEnum(m, "NodeState", "A node outputs sound when STARTED and silence when STOPPED.", NODE_STATES);
+}
 void check(ma_result r, Args &a, const std::string &fn) {
 	if (r == MA_SUCCESS || r == MA_AT_END)
 		return;
@@ -113,12 +123,8 @@ void Opts::done(const char *allowed) {
 	if (!kv.empty())
 		throw ValueError(fn + ": unknown option \"" + kv.begin()->first + "\" (use " + allowed + ")", l, c);
 }
-static const std::vector<std::pair<const char *, ma_format>> FORMATS{{"u8", ma_format_u8}, {"s16", ma_format_s16}, {"s24", ma_format_s24}, {"s32", ma_format_s32}, {"f32", ma_format_f32}};
-ma_format formatOf(const std::string &s, Args &a, const std::string &fn) { return enumOf(s, FORMATS, a, fn, "sample format"); }
-std::string formatName(ma_format f) {
-	std::string n = enumName(f, FORMATS);
-	return n.empty() ? "unknown" : n;
-}
+const EnumTable<ma_format> FORMATS{{"u8", ma_format_u8}, {"s16", ma_format_s16}, {"s24", ma_format_s24}, {"s32", ma_format_s32}, {"f32", ma_format_f32}};
+ma_format formatOf(long long v, Args &a, const std::string &fn) { return enumOf(v, FORMATS, a, fn, "sample format"); }
 
 static std::mutex endMu;
 static std::vector<std::weak_ptr<EndWatch>> ended;

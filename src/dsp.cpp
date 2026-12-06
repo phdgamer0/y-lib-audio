@@ -19,7 +19,7 @@ static ma_uint32 chArg(Args &a, size_t i, const std::string &fn) {
 }
 static ma_uint32 rateArg(Args &a, size_t i, const std::string &fn) {
 	if (a.i(i) < 1 || a.i(i) > 1000000)
-		throw ValueError(fn + ": sampleRate must be from 1 to 1000000", a.line, a.col);
+		throw ValueError(fn + ": sample_rate must be from 1 to 1000000", a.line, a.col);
 	return (ma_uint32)a.i(i);
 }
 static ma_uint32 orderArg(Args &a, size_t i, const std::string &fn) {
@@ -66,19 +66,19 @@ void registerDsp(Module &m) {
 	});
 	FILTER(Biquad, ma_biquad, ma_biquad_config, (std::vector<Param>{{"channels", "int"}, {"b0", "float"}, {"b1", "float"}, {"b2", "float"}, {"a0", "float"}, {"a1", "float"}, {"a2", "float"}}), "A biquad filter from its six coefficients.",
 		ma_biquad_config_init(ma_format_f32, chArg(a, 0, fn), a.f(1), a.f(2), a.f(3), a.f(4), a.f(5), a.f(6)), ma_biquad_uninit, ma_biquad_process_pcm_frames, ma_biquad_reinit)
-	FILTER(Lpf, ma_lpf, ma_lpf_config, (std::vector<Param>{{"channels", "int"}, {"sampleRate", "int"}, {"cutoff", "float"}, {"order?", "int"}}), "A low-pass filter (Butterworth), order 1 to 8 (default 2).",
+	FILTER(Lpf, ma_lpf, ma_lpf_config, (std::vector<Param>{{"channels", "int"}, {"sample_rate", "int"}, {"cutoff", "float"}, {"order?", "int"}}), "A low-pass filter (Butterworth), order 1 to 8 (default 2).",
 		ma_lpf_config_init(ma_format_f32, chArg(a, 0, fn), rateArg(a, 1, fn), a.f(2), orderArg(a, 3, fn)), ma_lpf_uninit, ma_lpf_process_pcm_frames, ma_lpf_reinit)
-	FILTER(Hpf, ma_hpf, ma_hpf_config, (std::vector<Param>{{"channels", "int"}, {"sampleRate", "int"}, {"cutoff", "float"}, {"order?", "int"}}), "A high-pass filter, order 1 to 8 (default 2).",
+	FILTER(Hpf, ma_hpf, ma_hpf_config, (std::vector<Param>{{"channels", "int"}, {"sample_rate", "int"}, {"cutoff", "float"}, {"order?", "int"}}), "A high-pass filter, order 1 to 8 (default 2).",
 		ma_hpf_config_init(ma_format_f32, chArg(a, 0, fn), rateArg(a, 1, fn), a.f(2), orderArg(a, 3, fn)), ma_hpf_uninit, ma_hpf_process_pcm_frames, ma_hpf_reinit)
-	FILTER(Bpf, ma_bpf, ma_bpf_config, (std::vector<Param>{{"channels", "int"}, {"sampleRate", "int"}, {"cutoff", "float"}, {"order?", "int"}}), "A band-pass filter around a frequency, even order 2 to 8 (default 2).",
+	FILTER(Bpf, ma_bpf, ma_bpf_config, (std::vector<Param>{{"channels", "int"}, {"sample_rate", "int"}, {"cutoff", "float"}, {"order?", "int"}}), "A band-pass filter around a frequency, even order 2 to 8 (default 2).",
 		ma_bpf_config_init(ma_format_f32, chArg(a, 0, fn), rateArg(a, 1, fn), a.f(2), orderArg(a, 3, fn)), ma_bpf_uninit, ma_bpf_process_pcm_frames, ma_bpf_reinit)
-	FILTER(Notch, ma_notch2, ma_notch2_config, (std::vector<Param>{{"channels", "int"}, {"sampleRate", "int"}, {"q", "float"}, {"frequency", "float"}}), "A notch filter: removes one frequency.",
+	FILTER(Notch, ma_notch2, ma_notch2_config, (std::vector<Param>{{"channels", "int"}, {"sample_rate", "int"}, {"q", "float"}, {"frequency", "float"}}), "A notch filter: removes one frequency.",
 		ma_notch2_config_init(ma_format_f32, chArg(a, 0, fn), rateArg(a, 1, fn), a.f(2), a.f(3)), ma_notch2_uninit, ma_notch2_process_pcm_frames, ma_notch2_reinit)
-	FILTER(Peak, ma_peak2, ma_peak2_config, (std::vector<Param>{{"channels", "int"}, {"sampleRate", "int"}, {"gainDB", "float"}, {"q", "float"}, {"frequency", "float"}}), "A peaking equalizer.",
+	FILTER(Peak, ma_peak2, ma_peak2_config, (std::vector<Param>{{"channels", "int"}, {"sample_rate", "int"}, {"gain_db", "float"}, {"q", "float"}, {"frequency", "float"}}), "A peaking equalizer.",
 		ma_peak2_config_init(ma_format_f32, chArg(a, 0, fn), rateArg(a, 1, fn), a.f(2), a.f(3), a.f(4)), ma_peak2_uninit, ma_peak2_process_pcm_frames, ma_peak2_reinit)
-	FILTER(Loshelf, ma_loshelf2, ma_loshelf2_config, (std::vector<Param>{{"channels", "int"}, {"sampleRate", "int"}, {"gainDB", "float"}, {"slope", "float"}, {"frequency", "float"}}), "A low-shelf equalizer.",
+	FILTER(Loshelf, ma_loshelf2, ma_loshelf2_config, (std::vector<Param>{{"channels", "int"}, {"sample_rate", "int"}, {"gain_db", "float"}, {"slope", "float"}, {"frequency", "float"}}), "A low-shelf equalizer.",
 		ma_loshelf2_config_init(ma_format_f32, chArg(a, 0, fn), rateArg(a, 1, fn), a.f(2), a.f(3), a.f(4)), ma_loshelf2_uninit, ma_loshelf2_process_pcm_frames, ma_loshelf2_reinit)
-	FILTER(Hishelf, ma_hishelf2, ma_hishelf2_config, (std::vector<Param>{{"channels", "int"}, {"sampleRate", "int"}, {"gainDB", "float"}, {"slope", "float"}, {"frequency", "float"}}), "A high-shelf equalizer.",
+	FILTER(Hishelf, ma_hishelf2, ma_hishelf2_config, (std::vector<Param>{{"channels", "int"}, {"sample_rate", "int"}, {"gain_db", "float"}, {"slope", "float"}, {"frequency", "float"}}), "A high-shelf equalizer.",
 		ma_hishelf2_config_init(ma_format_f32, chArg(a, 0, fn), rateArg(a, 1, fn), a.f(2), a.f(3), a.f(4)), ma_hishelf2_uninit, ma_hishelf2_process_pcm_frames, ma_hishelf2_reinit)
 #undef FILTER
 	Biquad_c.method("reinit", {{"b0", "float"}, {"b1", "float"}, {"b2", "float"}, {"a0", "float"}, {"a1", "float"}, {"a2", "float"}}, "None", "New coefficients; the filter's state is kept.", [](Args &a) {
@@ -111,19 +111,19 @@ void registerDsp(Module &m) {
 		check(ma_notch2_reinit(&c, &b->obj), a, "Audio.Notch.reinit");
 		return Value::None();
 	});
-	Peak_c.method("reinit", {{"gainDB", "float"}, {"q", "float"}, {"frequency", "float"}}, "None", "New gain, width and frequency.", [](Args &a) {
+	Peak_c.method("reinit", {{"gain_db", "float"}, {"q", "float"}, {"frequency", "float"}}, "None", "New gain, width and frequency.", [](Args &a) {
 		auto *b = proc<ma_peak2>(a);
 		ma_peak2_config c = ma_peak2_config_init(ma_format_f32, b->chIn, b->rate, a.f(0), a.f(1), a.f(2));
 		check(ma_peak2_reinit(&c, &b->obj), a, "Audio.Peak.reinit");
 		return Value::None();
 	});
-	Loshelf_c.method("reinit", {{"gainDB", "float"}, {"slope", "float"}, {"frequency", "float"}}, "None", "New gain, slope and frequency.", [](Args &a) {
+	Loshelf_c.method("reinit", {{"gain_db", "float"}, {"slope", "float"}, {"frequency", "float"}}, "None", "New gain, slope and frequency.", [](Args &a) {
 		auto *b = proc<ma_loshelf2>(a);
 		ma_loshelf2_config c = ma_loshelf2_config_init(ma_format_f32, b->chIn, b->rate, a.f(0), a.f(1), a.f(2));
 		check(ma_loshelf2_reinit(&c, &b->obj), a, "Audio.Loshelf.reinit");
 		return Value::None();
 	});
-	Hishelf_c.method("reinit", {{"gainDB", "float"}, {"slope", "float"}, {"frequency", "float"}}, "None", "New gain, slope and frequency.", [](Args &a) {
+	Hishelf_c.method("reinit", {{"gain_db", "float"}, {"slope", "float"}, {"frequency", "float"}}, "None", "New gain, slope and frequency.", [](Args &a) {
 		auto *b = proc<ma_hishelf2>(a);
 		ma_hishelf2_config c = ma_hishelf2_config_init(ma_format_f32, b->chIn, b->rate, a.f(0), a.f(1), a.f(2));
 		check(ma_hishelf2_reinit(&c, &b->obj), a, "Audio.Hishelf.reinit");
@@ -133,10 +133,10 @@ void registerDsp(Module &m) {
 	// ---------------------------------------------------------------------------------------- delay, gain, pan, fade
 	Class &De = m.cls("Delay", "An echo on a list of samples.");
 	De.inherits(F);
-	De.ctor({{"channels", "int"}, {"sampleRate", "int"}, {"delayFrames", "int"}, {"decay", "float"}}, "The input comes back after delayFrames, each repeat decay times quieter.", [](Args &a) -> void * {
+	De.ctor({{"channels", "int"}, {"sample_rate", "int"}, {"delay_frames", "int"}, {"decay", "float"}}, "The input comes back after delay_frames, each repeat decay times quieter.", [](Args &a) -> void * {
 		const std::string fn = "Audio.Delay";
 		if (a.i(2) < 1)
-			throw ValueError(fn + ": delayFrames must be at least 1", a.line, a.col);
+			throw ValueError(fn + ": delay_frames must be at least 1", a.line, a.col);
 		auto b = std::make_shared<ProcBox<ma_delay>>();
 		ma_delay_config c = ma_delay_config_init(chArg(a, 0, fn), rateArg(a, 1, fn), (ma_uint32)a.i(2), (float)a.f(3));
 		check(ma_delay_init(&c, nullptr, &b->obj), a, fn);
@@ -161,9 +161,9 @@ void registerDsp(Module &m) {
 
 	Class &G = m.cls("Gainer", "Applies a gain per channel, smoothed over a number of frames so changes do not click.");
 	G.inherits(F);
-	G.ctor({{"channels", "int"}, {"smoothFrames", "int"}}, "smoothFrames: how long a gain change takes.", [](Args &a) -> void * {
+	G.ctor({{"channels", "int"}, {"smooth_frames", "int"}}, "smooth_frames: how long a gain change takes.", [](Args &a) -> void * {
 		if (a.i(1) < 0)
-			throw ValueError("Audio.Gainer: smoothFrames must not be negative", a.line, a.col);
+			throw ValueError("Audio.Gainer: smooth_frames must not be negative", a.line, a.col);
 		auto b = std::make_shared<ProcBox<ma_gainer>>();
 		ma_gainer_config c = ma_gainer_config_init(chArg(a, 0, "Audio.Gainer"), (ma_uint32)a.i(1));
 		check(ma_gainer_init(&c, nullptr, &b->obj), a, "Audio.Gainer");
@@ -197,11 +197,11 @@ void registerDsp(Module &m) {
 
 	Class &Pa = m.cls("Panner", "Moves a stereo signal left or right.");
 	Pa.inherits(F);
-	Pa.ctor({{"channels", "int"}, {"mode?", "str"}}, "mode: \"balance\" (default) or \"pan\".", [](Args &a) -> void * {
+	Pa.ctor({{"channels", "int"}, {"mode?", "PanMode"}}, "mode: PanMode.BALANCE (default) or PanMode.PAN.", [](Args &a) -> void * {
 		auto b = std::make_shared<ProcBox<ma_panner>>();
 		ma_panner_config c = ma_panner_config_init(ma_format_f32, chArg(a, 0, "Audio.Panner"));
 		if (a.has(1))
-			c.mode = enumOf(a.s(1), PAN_MODES, a, "Audio.Panner", "pan mode");
+			c.mode = enumOf(a.i(1), PAN_MODES, a, "Audio.Panner", "pan mode");
 		check(ma_panner_init(&c, &b->obj), a, "Audio.Panner");
 		b->chIn = b->chOut = c.channels;
 		b->live = true;
@@ -216,12 +216,12 @@ void registerDsp(Module &m) {
 	});
 	Pa.method("set_pan", {{"pan", "float"}}, "None", "From -1 (left) to 1 (right).", [](Args &a) { ma_panner_set_pan(&proc<ma_panner>(a)->obj, (float)a.f(0)); return Value::None(); });
 	Pa.method("get_pan", {}, "float", "The pan.", [](Args &a) { return Value::Float(ma_panner_get_pan(&proc<ma_panner>(a)->obj)); });
-	Pa.method("set_mode", {{"mode", "str"}}, "None", "\"balance\" or \"pan\".", [](Args &a) { ma_panner_set_mode(&proc<ma_panner>(a)->obj, enumOf(a.s(0), PAN_MODES, a, "Audio.Panner.set_mode", "pan mode")); return Value::None(); });
-	Pa.method("get_mode", {}, "str", "\"balance\" or \"pan\".", [](Args &a) { return Value::String(enumName(ma_panner_get_mode(&proc<ma_panner>(a)->obj), PAN_MODES)); });
+	Pa.method("set_mode", {{"mode", "PanMode"}}, "None", "A PanMode member.", [](Args &a) { ma_panner_set_mode(&proc<ma_panner>(a)->obj, enumOf(a.i(0), PAN_MODES, a, "Audio.Panner.set_mode", "pan mode")); return Value::None(); });
+	Pa.method("get_mode", {}, "PanMode", "A PanMode member.", [](Args &a) { return enumValue(ma_panner_get_mode(&proc<ma_panner>(a)->obj)); });
 
 	Class &Fa = m.cls("Fader", "Fades the volume of a signal from one level to another over a number of frames.");
 	Fa.inherits(F);
-	Fa.ctor({{"channels", "int"}, {"sampleRate", "int"}}, "A fader at full volume.", [](Args &a) -> void * {
+	Fa.ctor({{"channels", "int"}, {"sample_rate", "int"}}, "A fader at full volume.", [](Args &a) -> void * {
 		auto b = std::make_shared<ProcBox<ma_fader>>();
 		ma_fader_config c = ma_fader_config_init(ma_format_f32, chArg(a, 0, "Audio.Fader"), rateArg(a, 1, "Audio.Fader"));
 		check(ma_fader_init(&c, &b->obj), a, "Audio.Fader");
@@ -236,7 +236,7 @@ void registerDsp(Module &m) {
 		check(ma_fader_process_pcm_frames(&b->obj, out.data(), in.data(), n), a, "Audio.Fader.process_pcm_frames");
 		return samplesValue(out.data(), out.size());
 	});
-	Fa.method("set_fade", {{"from", "float"}, {"to", "float"}, {"frames", "int"}, {"startOffset?", "int"}}, "None", "Fade from one volume to another over a number of frames; from -1 starts at the current volume. startOffset delays the start by that many frames.", [](Args &a) {
+	Fa.method("set_fade", {{"from", "float"}, {"to", "float"}, {"frames", "int"}, {"start_offset?", "int"}}, "None", "Fade from one volume to another over a number of frames; from -1 starts at the current volume. start_offset delays the start by that many frames.", [](Args &a) {
 		if (a.i(2) < 0) throw ValueError("Audio.Fader.set_fade: frames must not be negative", a.line, a.col);
 		ma_fader_set_fade_ex(&proc<ma_fader>(a)->obj, (float)a.f(0), (float)a.f(1), (ma_uint64)a.i(2), a.has(3) ? a.i(3) : 0);
 		return Value::None();
@@ -267,8 +267,8 @@ void registerDsp(Module &m) {
 	lvec("direction", ma_spatializer_listener_set_direction, ma_spatializer_listener_get_direction);
 	lvec("velocity", ma_spatializer_listener_set_velocity, ma_spatializer_listener_get_velocity);
 	lvec("world_up", ma_spatializer_listener_set_world_up, ma_spatializer_listener_get_world_up);
-	L.method("set_cone", {{"innerAngle", "float"}, {"outerAngle", "float"}, {"outerGain", "float"}}, "None", "The listener's cone in radians.", [lis](Args &a) { ma_spatializer_listener_set_cone(lis(a), (float)a.f(0), (float)a.f(1), (float)a.f(2)); return Value::None(); });
-	L.method("get_cone", {}, "list[float]", "[innerAngle, outerAngle, outerGain].", [lis](Args &a) {
+	L.method("set_cone", {{"inner_angle", "float"}, {"outer_angle", "float"}, {"outer_gain", "float"}}, "None", "The listener's cone in radians.", [lis](Args &a) { ma_spatializer_listener_set_cone(lis(a), (float)a.f(0), (float)a.f(1), (float)a.f(2)); return Value::None(); });
+	L.method("get_cone", {}, "list[float]", "[inner_angle, outer_angle, outer_gain].", [lis](Args &a) {
 		float i = 0, o = 0, g = 0;
 		ma_spatializer_listener_get_cone(lis(a), &i, &o, &g);
 		return Value::List({Value::Float(i), Value::Float(o), Value::Float(g)});
@@ -280,7 +280,7 @@ void registerDsp(Module &m) {
 
 	Class &Sp = m.cls("Spatializer", "Places a signal in 3D relative to a SpatializerListener: distance attenuation, direction, cones, Doppler.");
 	Sp.inherits(F);
-	Sp.ctor({{"channelsIn", "int"}, {"channelsOut", "int"}}, "A spatializer from channelsIn to channelsOut.", [](Args &a) -> void * {
+	Sp.ctor({{"channels_in", "int"}, {"channels_out", "int"}}, "A spatializer from channels_in to channels_out.", [](Args &a) -> void * {
 		auto b = std::make_shared<ProcBox<ma_spatializer>>();
 		ma_spatializer_config c = ma_spatializer_config_init(chArg(a, 0, "Audio.Spatializer"), chArg(a, 1, "Audio.Spatializer"));
 		check(ma_spatializer_init(&c, nullptr, &b->obj), a, "Audio.Spatializer");
@@ -291,7 +291,7 @@ void registerDsp(Module &m) {
 		return new ResP(b);
 	});
 	auto spz = [](Args &a) { return &proc<ma_spatializer>(a)->obj; };
-	Sp.method("process_pcm_frames", {{"listener", "SpatializerListener"}, {"samples", "list[float]"}}, "list[float]", "Spatialize interleaved samples (channelsIn) for a listener; the result has channelsOut channels.", [](Args &a) {
+	Sp.method("process_pcm_frames", {{"listener", "SpatializerListener"}, {"samples", "list[float]"}}, "list[float]", "Spatialize interleaved samples (channels_in) for a listener; the result has channels_out channels.", [](Args &a) {
 		Class *listenerClass_ = listenerClass;
 		(void)listenerClass_;
 		auto *b = proc<ma_spatializer>(a);
@@ -325,28 +325,29 @@ void registerDsp(Module &m) {
 	SFLOAT(doppler_factor, "Strength of the Doppler effect.")
 	SFLOAT(directional_attenuation_factor, "Strength of the cone's attenuation.")
 #undef SFLOAT
-	Sp.method("set_attenuation_model", {{"model", "str"}}, "None", "\"none\", \"inverse\", \"linear\" or \"exponential\".", [spz](Args &a) { ma_spatializer_set_attenuation_model(spz(a), enumOf(a.s(0), ATTENUATION, a, "Audio.Spatializer.set_attenuation_model", "attenuation model")); return Value::None(); });
-	Sp.method("get_attenuation_model", {}, "str", "The attenuation model.", [spz](Args &a) { return Value::String(enumName(ma_spatializer_get_attenuation_model(spz(a)), ATTENUATION)); });
-	Sp.method("set_positioning", {{"positioning", "str"}}, "None", "\"absolute\" or \"relative\".", [spz](Args &a) { ma_spatializer_set_positioning(spz(a), enumOf(a.s(0), POSITIONING, a, "Audio.Spatializer.set_positioning", "positioning")); return Value::None(); });
-	Sp.method("get_positioning", {}, "str", "\"absolute\" or \"relative\".", [spz](Args &a) { return Value::String(enumName(ma_spatializer_get_positioning(spz(a)), POSITIONING)); });
-	Sp.method("set_cone", {{"innerAngle", "float"}, {"outerAngle", "float"}, {"outerGain", "float"}}, "None", "The source's cone in radians.", [spz](Args &a) { ma_spatializer_set_cone(spz(a), (float)a.f(0), (float)a.f(1), (float)a.f(2)); return Value::None(); });
-	Sp.method("get_cone", {}, "list[float]", "[innerAngle, outerAngle, outerGain].", [spz](Args &a) {
+	Sp.method("set_attenuation_model", {{"model", "AttenuationModel"}}, "None", "An AttenuationModel member.", [spz](Args &a) { ma_spatializer_set_attenuation_model(spz(a), enumOf(a.i(0), ATTENUATION, a, "Audio.Spatializer.set_attenuation_model", "attenuation model")); return Value::None(); });
+	Sp.method("get_attenuation_model", {}, "AttenuationModel", "The attenuation model.", [spz](Args &a) { return enumValue(ma_spatializer_get_attenuation_model(spz(a))); });
+	Sp.method("set_positioning", {{"positioning", "Positioning"}}, "None", "A Positioning member.", [spz](Args &a) { ma_spatializer_set_positioning(spz(a), enumOf(a.i(0), POSITIONING, a, "Audio.Spatializer.set_positioning", "positioning")); return Value::None(); });
+	Sp.method("get_positioning", {}, "Positioning", "A Positioning member.", [spz](Args &a) { return enumValue(ma_spatializer_get_positioning(spz(a))); });
+	Sp.method("set_cone", {{"inner_angle", "float"}, {"outer_angle", "float"}, {"outer_gain", "float"}}, "None", "The source's cone in radians.", [spz](Args &a) { ma_spatializer_set_cone(spz(a), (float)a.f(0), (float)a.f(1), (float)a.f(2)); return Value::None(); });
+	Sp.method("get_cone", {}, "list[float]", "[inner_angle, outer_angle, outer_gain].", [spz](Args &a) {
 		float i = 0, o = 0, g = 0;
 		ma_spatializer_get_cone(spz(a), &i, &o, &g);
 		return Value::List({Value::Float(i), Value::Float(o), Value::Float(g)});
 	});
 	Sp.method("set_master_volume", {{"volume", "float"}}, "None", "Volume on top of the spatialization.", [spz](Args &a) { check(ma_spatializer_set_master_volume(spz(a), (float)a.f(0)), a, "Audio.Spatializer.set_master_volume"); return Value::None(); });
-	Sp.method("get_input_channels", {}, "int", "channelsIn.", [spz](Args &a) { return Value::Int(ma_spatializer_get_input_channels(spz(a))); });
-	Sp.method("get_output_channels", {}, "int", "channelsOut.", [spz](Args &a) { return Value::Int(ma_spatializer_get_output_channels(spz(a))); });
+	Sp.method("get_input_channels", {}, "int", "channels_in.", [spz](Args &a) { return Value::Int(ma_spatializer_get_input_channels(spz(a))); });
+	Sp.method("get_output_channels", {}, "int", "channels_out.", [spz](Args &a) { return Value::Int(ma_spatializer_get_output_channels(spz(a))); });
 
 	// ---------------------------------------------------------------------------------------- converters
-	static const std::vector<std::pair<const char *, ma_resample_algorithm>> ALGOS{{"linear", ma_resample_algorithm_linear}};
+	static const EnumTable<ma_resample_algorithm> ALGOS{{"linear", ma_resample_algorithm_linear}};
+	defEnum(m, "ResampleAlgorithm", "How a Resampler changes the rate.", ALGOS);
 	Class &R = m.cls("Resampler", "Changes the sample rate of a signal, in pieces.");
 	R.inherits(F);
-	R.ctor({{"channels", "int"}, {"rateIn", "int"}, {"rateOut", "int"}, {"options?", "dict"}}, "options: \"algorithm\" (\"linear\"), \"order\" (low-pass order of the linear resampler, 0 to 8, default 4).", [](Args &a) -> void * {
+	R.ctor({{"channels", "int"}, {"rate_in", "int"}, {"rate_out", "int"}, {"options?", "dict"}}, "options: \"algorithm\" (a ResampleAlgorithm member), \"order\" (low-pass order of the linear resampler, 0 to 8, default 4).", [](Args &a) -> void * {
 		const std::string fn = "Audio.Resampler";
 		Opts o(a, 3, fn);
-		ma_resample_algorithm alg = enumOf(o.s("algorithm", "linear"), ALGOS, a, fn, "algorithm");
+		ma_resample_algorithm alg = enumOf(o.i("algorithm", ma_resample_algorithm_linear), ALGOS, a, fn, "algorithm");
 		long long order = o.i("order", 4);
 		o.done("algorithm, order");
 		ma_resampler_config c = ma_resampler_config_init(ma_format_f32, chArg(a, 0, fn), rateArg(a, 1, fn), rateArg(a, 2, fn), alg);
@@ -360,7 +361,7 @@ void registerDsp(Module &m) {
 		b->fin = [](ma_resampler *x) { ma_resampler_uninit(x, nullptr); };
 		return new ResP(b);
 	});
-	R.method("process_pcm_frames", {{"samples", "list[float]"}}, "list[float]", "Resample interleaved samples; the result has about rateOut/rateIn as many frames (a few are held back between calls).", [](Args &a) {
+	R.method("process_pcm_frames", {{"samples", "list[float]"}}, "list[float]", "Resample interleaved samples; the result has about rate_out/rate_in as many frames (a few are held back between calls).", [](Args &a) {
 		auto *b = proc<ma_resampler>(a);
 		ma_uint64 n = 0, outN = 0;
 		std::vector<float> in = framesIn(a, 0, b->chIn, "Audio.Resampler.process_pcm_frames", n);
@@ -370,32 +371,33 @@ void registerDsp(Module &m) {
 		check(ma_resampler_process_pcm_frames(&b->obj, in.data(), &inUsed, out.data(), &made), a, "Audio.Resampler.process_pcm_frames");
 		return samplesValue(out.data(), (size_t)(made * b->chOut));
 	});
-	R.method("set_rate", {{"rateIn", "int"}, {"rateOut", "int"}}, "None", "New rates.", [](Args &a) { check(ma_resampler_set_rate(&proc<ma_resampler>(a)->obj, rateArg(a, 0, "Audio.Resampler.set_rate"), rateArg(a, 1, "Audio.Resampler.set_rate")), a, "Audio.Resampler.set_rate"); return Value::None(); });
-	R.method("set_rate_ratio", {{"ratio", "float"}}, "None", "New ratio rateIn / rateOut.", [](Args &a) {
+	R.method("set_rate", {{"rate_in", "int"}, {"rate_out", "int"}}, "None", "New rates.", [](Args &a) { check(ma_resampler_set_rate(&proc<ma_resampler>(a)->obj, rateArg(a, 0, "Audio.Resampler.set_rate"), rateArg(a, 1, "Audio.Resampler.set_rate")), a, "Audio.Resampler.set_rate"); return Value::None(); });
+	R.method("set_rate_ratio", {{"ratio", "float"}}, "None", "New ratio rate_in / rate_out.", [](Args &a) {
 		if (a.f(0) <= 0) throw ValueError("Audio.Resampler.set_rate_ratio: ratio must be greater than 0", a.line, a.col);
 		check(ma_resampler_set_rate_ratio(&proc<ma_resampler>(a)->obj, (float)a.f(0)), a, "Audio.Resampler.set_rate_ratio");
 		return Value::None();
 	});
 	R.method("get_input_latency", {}, "int", "Frames of delay on the input side.", [](Args &a) { return Value::Int((long long)ma_resampler_get_input_latency(&proc<ma_resampler>(a)->obj)); });
 	R.method("get_output_latency", {}, "int", "Frames of delay on the output side.", [](Args &a) { return Value::Int((long long)ma_resampler_get_output_latency(&proc<ma_resampler>(a)->obj)); });
-	R.method("get_expected_output_frame_count", {{"inputFrames", "int"}}, "int", "Frames a call with this many input frames makes.", [](Args &a) {
+	R.method("get_expected_output_frame_count", {{"input_frames", "int"}}, "int", "Frames a call with this many input frames makes.", [](Args &a) {
 		ma_uint64 o = 0;
 		check(ma_resampler_get_expected_output_frame_count(&proc<ma_resampler>(a)->obj, (ma_uint64)std::max(0LL, a.i(0)), &o), a, "Audio.Resampler.get_expected_output_frame_count");
 		return Value::Int((long long)o);
 	});
-	R.method("get_required_input_frame_count", {{"outputFrames", "int"}}, "int", "Input frames needed for this many output frames.", [](Args &a) {
+	R.method("get_required_input_frame_count", {{"output_frames", "int"}}, "int", "Input frames needed for this many output frames.", [](Args &a) {
 		ma_uint64 o = 0;
 		check(ma_resampler_get_required_input_frame_count(&proc<ma_resampler>(a)->obj, (ma_uint64)std::max(0LL, a.i(0)), &o), a, "Audio.Resampler.get_required_input_frame_count");
 		return Value::Int((long long)o);
 	});
 	R.method("reset", {}, "None", "Forget the held-back frames.", [](Args &a) { check(ma_resampler_reset(&proc<ma_resampler>(a)->obj), a, "Audio.Resampler.reset"); return Value::None(); });
 
-	static const std::vector<std::pair<const char *, ma_channel_mix_mode>> MIX{{"rectangular", ma_channel_mix_mode_rectangular}, {"simple", ma_channel_mix_mode_simple}};
+	static const EnumTable<ma_channel_mix_mode> MIX{{"rectangular", ma_channel_mix_mode_rectangular}, {"simple", ma_channel_mix_mode_simple}};
+	defEnum(m, "ChannelMixMode", "How channels are mixed when their number changes.", MIX);
 	Class &Cc = m.cls("ChannelConverter", "Changes the number of channels (mono to stereo, 5.1 to stereo, ...).");
 	Cc.inherits(F);
-	Cc.ctor({{"channelsIn", "int"}, {"channelsOut", "int"}, {"mixMode?", "str"}}, "mixMode: \"rectangular\" (default: mix by speaker position) or \"simple\" (drop or copy channels).", [](Args &a) -> void * {
+	Cc.ctor({{"channels_in", "int"}, {"channels_out", "int"}, {"mix_mode?", "ChannelMixMode"}}, "mix_mode: ChannelMixMode.RECTANGULAR (default: mix by speaker position) or SIMPLE (drop or copy channels).", [](Args &a) -> void * {
 		const std::string fn = "Audio.ChannelConverter";
-		ma_channel_converter_config c = ma_channel_converter_config_init(ma_format_f32, chArg(a, 0, fn), nullptr, chArg(a, 1, fn), nullptr, a.has(2) ? enumOf(a.s(2), MIX, a, fn, "mix mode") : ma_channel_mix_mode_rectangular);
+		ma_channel_converter_config c = ma_channel_converter_config_init(ma_format_f32, chArg(a, 0, fn), nullptr, chArg(a, 1, fn), nullptr, a.has(2) ? enumOf(a.i(2), MIX, a, fn, "mix mode") : ma_channel_mix_mode_rectangular);
 		auto b = std::make_shared<ProcBox<ma_channel_converter>>();
 		check(ma_channel_converter_init(&c, nullptr, &b->obj), a, fn);
 		b->chIn = c.channelsIn;
@@ -414,13 +416,13 @@ void registerDsp(Module &m) {
 
 	Class &Dc = m.cls("DataConverter", "Changes channels and sample rate in one step.");
 	Dc.inherits(F);
-	Dc.ctor({{"channelsIn", "int"}, {"channelsOut", "int"}, {"rateIn", "int"}, {"rateOut", "int"}, {"options?", "dict"}}, "options: \"mixMode\" (\"rectangular\", \"simple\"), \"allowDynamicSampleRate\" (bool: lets set_rate be used later).", [](Args &a) -> void * {
+	Dc.ctor({{"channels_in", "int"}, {"channels_out", "int"}, {"rate_in", "int"}, {"rate_out", "int"}, {"options?", "dict"}}, "options: \"mix_mode\" (a ChannelMixMode member), \"allow_dynamic_sample_rate\" (bool: lets set_rate be used later).", [](Args &a) -> void * {
 		const std::string fn = "Audio.DataConverter";
 		Opts o(a, 4, fn);
 		ma_data_converter_config c = ma_data_converter_config_init(ma_format_f32, ma_format_f32, chArg(a, 0, fn), chArg(a, 1, fn), rateArg(a, 2, fn), rateArg(a, 3, fn));
-		c.channelMixMode = enumOf(o.s("mixMode", "rectangular"), MIX, a, fn, "mix mode");
-		c.allowDynamicSampleRate = o.b("allowDynamicSampleRate", false);
-		o.done("mixMode, allowDynamicSampleRate");
+		c.channelMixMode = enumOf(o.i("mix_mode", ma_channel_mix_mode_rectangular), MIX, a, fn, "mix mode");
+		c.allowDynamicSampleRate = o.b("allow_dynamic_sample_rate", false);
+		o.done("mix_mode, allow_dynamic_sample_rate");
 		auto b = std::make_shared<ProcBox<ma_data_converter>>();
 		check(ma_data_converter_init(&c, nullptr, &b->obj), a, fn);
 		b->chIn = c.channelsIn;
@@ -439,8 +441,8 @@ void registerDsp(Module &m) {
 		check(ma_data_converter_process_pcm_frames(&b->obj, in.data(), &inUsed, out.data(), &made), a, "Audio.DataConverter.process_pcm_frames");
 		return samplesValue(out.data(), (size_t)(made * b->chOut));
 	});
-	Dc.method("set_rate", {{"rateIn", "int"}, {"rateOut", "int"}}, "None", "New rates (needs allowDynamicSampleRate).", [](Args &a) { check(ma_data_converter_set_rate(&proc<ma_data_converter>(a)->obj, rateArg(a, 0, "Audio.DataConverter.set_rate"), rateArg(a, 1, "Audio.DataConverter.set_rate")), a, "Audio.DataConverter.set_rate"); return Value::None(); });
-	Dc.method("set_rate_ratio", {{"ratio", "float"}}, "None", "New ratio (needs allowDynamicSampleRate).", [](Args &a) {
+	Dc.method("set_rate", {{"rate_in", "int"}, {"rate_out", "int"}}, "None", "New rates (needs allow_dynamic_sample_rate).", [](Args &a) { check(ma_data_converter_set_rate(&proc<ma_data_converter>(a)->obj, rateArg(a, 0, "Audio.DataConverter.set_rate"), rateArg(a, 1, "Audio.DataConverter.set_rate")), a, "Audio.DataConverter.set_rate"); return Value::None(); });
+	Dc.method("set_rate_ratio", {{"ratio", "float"}}, "None", "New ratio (needs allow_dynamic_sample_rate).", [](Args &a) {
 		if (a.f(0) <= 0) throw ValueError("Audio.DataConverter.set_rate_ratio: ratio must be greater than 0", a.line, a.col);
 		check(ma_data_converter_set_rate_ratio(&proc<ma_data_converter>(a)->obj, (float)a.f(0)), a, "Audio.DataConverter.set_rate_ratio");
 		return Value::None();
