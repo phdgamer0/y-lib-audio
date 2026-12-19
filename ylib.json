@@ -1,0 +1,9 @@
+{
+  "name": "Audio",
+  "description": "Sound playback, mixing and recording.",
+  "version": "0.1.0",
+  "kind": "cpp",
+  "entry": "liby-audio.so",
+  "abi": 1,
+  "dependencies": {}
+}
