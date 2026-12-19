@@ -25,7 +25,7 @@ true false false 64 800 true []
 []
 false true true 16 800 true []
 []
-false false false 32 800 true [{"text" : "test", "key" : 32768, "type" : 9}]
+false false false 32 800 true [{"type" : 9, "key" : 32768, "text" : "test"}]
 2 [16384, -16384] [0.5, -0.5]
 Audio.Wav: cannot open 'no_such_file.wav'
 Audio.Wav: not a WAV file dr_wav can read

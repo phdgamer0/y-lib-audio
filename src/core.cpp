@@ -50,7 +50,7 @@ Value samplesValue(const float *p, size_t n) {
 }
 Value vec3(ma_vec3f v) { return Value::List({Value::Float(v.x), Value::Float(v.y), Value::Float(v.z)}); }
 Value dictOf(const std::vector<std::pair<std::string, Value>> &kv) {
-	std::unordered_map<Value, Value, ValueHash, ValueEqual> items;
+	ValueMap items;
 	for (const auto &p : kv)
 		items[Value::String(p.first)] = p.second;
 	return Value::Dict(items);

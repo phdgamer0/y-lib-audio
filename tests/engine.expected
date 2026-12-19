@@ -1,4 +1,4 @@
-96 true true -1 {"sample_rate" : 48000, "channels" : 1, "format" : 5} true
+96 true true -1 {"format" : 5, "channels" : 1, "sample_rate" : 48000} true
 0.25
 true 20
 [1.0, 1.0, -1.0, -1.0]
@@ -9,7 +9,7 @@ true 20
 [0, 16383, -32767] [0.0, 0.5, -1.0] [255]
 1.0 true
 8000
-8000 {"sample_rate" : 8000, "channels" : 1, "format" : 5} 8000
+8000 {"format" : 5, "channels" : 1, "sample_rate" : 8000} 8000
 true 10
 16000 2 16000 32000
 4001
