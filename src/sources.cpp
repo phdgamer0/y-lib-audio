@@ -235,7 +235,7 @@ void registerSources(Module &m) {
 		ma_uint64 first = a.has(1) ? frameArg(a, 1) : 0, total = b->ref.sizeInFrames * b->ref.channels;
 		if (first * b->ref.channels + s.size() > total)
 			throw IndexError("Audio.AudioBuffer.set_samples: the samples do not fit (the buffer has " + std::to_string(b->ref.sizeInFrames) + " frames)", a.line, a.col);
-		std::copy(s.begin(), s.end(), (float *)b->ref.pData + first * b->ref.channels);
+		std::copy(s.begin(), s.end(), static_cast<float *>(const_cast<void *>(b->ref.pData)) + first * b->ref.channels);
 		return Value::None();
 	});
 

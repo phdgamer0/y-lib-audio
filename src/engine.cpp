@@ -38,11 +38,6 @@ static ma_sound *snd(Args &a) {
 static BoxP<ma_engine> engineArg(Args &a, size_t i) {
 	return std::static_pointer_cast<Box<ma_engine>>(resOf(a.v(i), *engineClass, a.line, a.col));
 }
-static ma_uint32 u32(Args &a, size_t i, const char *what) {
-	if (a.i(i) < 0 || a.i(i) > 0xFFFFFFFFLL)
-		throw ValueError(std::string("Audio: ") + what + " must be from 0 to 4294967295", a.line, a.col);
-	return (ma_uint32)a.i(i);
-}
 static ma_uint64 u64(Args &a, size_t i, const char *what) {
 	if (a.i(i) < 0)
 		throw ValueError(std::string("Audio: ") + what + " must not be negative", a.line, a.col);
