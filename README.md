@@ -87,3 +87,11 @@ sound card. They also pass under AddressSanitizer.
 - dr_wav's per-format conversion helpers (`ma_dr_wav_s24_to_f32` and the like): `to_integer_samples`,
   `from_integer_samples` and the readers cover them.
 - Not run here: playback on real hardware, async loading, Ogg Vorbis decoding (no Ogg file in the tests).
+
+## Code of other projects
+
+The library contains these single-file libraries on every system. Their copies are in `third_party/`. Each file ends with its licence and offers a choice of two: public domain (Unlicense) or MIT No Attribution for miniaudio and dr_wav, public domain (Unlicense) or MIT for stb_vorbis.
+
+- [miniaudio](https://github.com/mackron/miniaudio) (`third_party/miniaudio.h`).
+- dr_wav by David Reid, from [dr_libs](https://github.com/mackron/dr_libs), with the names prefixed `ma_` (`third_party/ma_dr_wav.h`).
+- [stb_vorbis](https://github.com/nothings/stb) (`third_party/stb_vorbis.c`).
