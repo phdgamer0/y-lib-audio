@@ -1,7 +1,7 @@
 {
  "name": "Audio",
  "description": "Sound playback, mixing and recording.",
- "version": "0.1.1",
+ "version": "0.1.2",
  "kind": "cpp",
  "entry": "liby-audio.so",
  "abi": 1,
