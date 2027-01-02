@@ -128,7 +128,7 @@ Flags of the ACID chunk ("flags" of an "acid" metadata dict): a list of members,
 .PP
 Mixes sounds and plays them on the default playback device, with 3D positions and listeners. With the option no_device it plays nothing and read() returns the mixed samples instead (for offline rendering and tests). Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Engine(options?: dict) \-> Engine
+.B Audio.Engine(options?: dict, %sample_rate: int, %channels: int, %listeners: int, %no_device: bool, %no_auto_start: bool, %period_frames: int, %period_milliseconds: int, %volume: float) \-> Engine
 .PP
 options: "sample_rate", "channels" (default: those of the device; required with no_device), "listeners" (1 to 4, default 1), "no_device" (bool), "no_auto_start" (bool), "period_frames", "period_milliseconds", "volume".
 .SH METHOD
@@ -244,7 +244,7 @@ The cone of a listener: full volume inside inner_angle, outer_gain outside outer
 .PP
 The cone of a listener as [inner_angle, outer_angle, outer_gain].
 .SH METHOD
-.B Engine.listener_set_enabled(listener: int, on: bool) \-> None
+.B Engine.listener_set_enabled(listener: int, enabled: bool) \-> None
 .PP
 Turn a listener on or off.
 .SH METHOD
@@ -492,7 +492,7 @@ Positioning.ABSOLUTE (default: in the world) or Positioning.RELATIVE (to the lis
 .PP
 A Positioning member.
 .SH METHOD
-.B SoundGroup.set_spatialization_enabled(on: bool) \-> None
+.B SoundGroup.set_spatialization_enabled(enabled: bool) \-> None
 .PP
 Turn 3D processing on or off.
 .SH METHOD
@@ -520,11 +520,11 @@ Directional cone in radians: full volume inside inner_angle, outer_gain outside 
 .PP
 The cone as [inner_angle, outer_angle, outer_gain].
 .SH METHOD
-.B SoundGroup.set_fade_in_pcm_frames(from: float, to: float, frames: int) \-> None
+.B SoundGroup.set_fade_in_pcm_frames(from_volume: float, to_volume: float, frames: int) \-> None
 .PP
 Fade the volume from one value to another over a number of frames (from \-1: from the current volume).
 .SH METHOD
-.B SoundGroup.set_fade_in_milliseconds(from: float, to: float, milliseconds: int) \-> None
+.B SoundGroup.set_fade_in_milliseconds(from_volume: float, to_volume: float, milliseconds: int) \-> None
 .PP
 Fade the volume over a time.
 .SH METHOD
@@ -568,7 +568,7 @@ source: a path or a data source. group: the SoundGroup to play in. flags: SoundF
 .PP
 A new sound that shares this one's loaded data (cheap for a file loaded whole). group: the SoundGroup to play in. flags: SoundFlag members.
 .SH METHOD
-.B Sound.set_looping(on: bool) \-> None
+.B Sound.set_looping(enabled: bool) \-> None
 .PP
 Start again at the end.
 .SH METHOD
@@ -604,7 +604,7 @@ Length in frames (0 when unknown, as for some streams).
 .PP
 Length in seconds.
 .SH METHOD
-.B Sound.get_data_format() \-> dict
+.B Sound.get_data_format() \-> dict[str, int]
 .PP
 {"format", "channels", "sample_rate"} of the sound's data.
 .SH METHOD
@@ -616,11 +616,11 @@ Fade out over a number of frames, then stop.
 .PP
 Fade out over a time, then stop.
 .SH METHOD
-.B Sound.set_fade_start_in_pcm_frames(from: float, to: float, frames: int, global_time: int) \-> None
+.B Sound.set_fade_start_in_pcm_frames(from_volume: float, to_volume: float, frames: int, global_time: int) \-> None
 .PP
 A fade that begins when the engine's clock reaches a time in frames.
 .SH METHOD
-.B Sound.set_fade_start_in_milliseconds(from: float, to: float, milliseconds: int, global_time: int) \-> None
+.B Sound.set_fade_start_in_milliseconds(from_volume: float, to_volume: float, milliseconds: int, global_time: int) \-> None
 .PP
 A fade that begins when the engine's clock reaches a time in milliseconds.
 .SH METHOD
@@ -648,7 +648,7 @@ Forget a fade.
 .PP
 Forget a scheduled stop and its fade.
 .SH METHOD
-.B Sound.set_end_callback(handler: function | None) \-> None
+.B Sound.set_end_callback(handler: function[() \-> None] | None) \-> None
 .PP
 Call handler() after the sound reaches its end. It runs on the program's thread, from Audio.poll() (and from Engine.read_pcm_frames).
 .SH CLASS
@@ -836,11 +836,11 @@ Length in frames; \-1 when it has none (a generator) or it is unknown.
 .PP
 Length in seconds; \-1 when unknown.
 .SH METHOD
-.B DataSource.get_data_format() \-> dict
+.B DataSource.get_data_format() \-> dict[str, int]
 .PP
 {"format", "channels", "sample_rate"}.
 .SH METHOD
-.B DataSource.set_looping(on: bool) \-> None
+.B DataSource.set_looping(enabled: bool) \-> None
 .PP
 Start again at the end (of the range, or at the loop point).
 .SH METHOD
@@ -872,15 +872,15 @@ After this source ends, continue with another (gapless). The next source has to 
 .PP
 Reads a WAV, FLAC, MP3 or Ogg Vorbis file (or its bytes) as float samples, converted to the channels and sample rate asked for. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Decoder(input: str | list[int], options?: dict) \-> Decoder
+.B Audio.Decoder(input: str | list[int], options?: dict, %channels: int, %sample_rate: int, %encoding: Encoding) \-> Decoder
 .PP
 input is a path, or the bytes of a file. options: "channels", "sample_rate" (default: those of the file), "encoding" (an Encoding member: WAV, FLAC, MP3 or VORBIS skips format detection).
 .SH STATIC
-.B Decoder.decode_file(path: str, options?: dict) \-> dict
+.B Decoder.decode_file(path: str, options?: dict, %channels: int, %sample_rate: int, %encoding: Encoding) \-> dict[str, list[float] | int]
 .PP
 Decode a whole file: {"samples", "frames", "channels", "sample_rate"}. options as for Decoder.
 .SH STATIC
-.B Decoder.decode_memory(bytes: list[int], options?: dict) \-> dict
+.B Decoder.decode_memory(bytes: list[int], options?: dict, %channels: int, %sample_rate: int, %encoding: Encoding) \-> dict[str, list[float] | int]
 .PP
 Decode the bytes of a whole file. Same result as decode_file.
 .SH METHOD
@@ -916,7 +916,7 @@ Overwrite samples in place, from a frame on (default 0). The buffer does not gro
 .PP
 An endless sine, square, triangle or sawtooth wave. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Waveform(type: WaveformType, amplitude: float, frequency: float, options?: dict) \-> Waveform
+.B Audio.Waveform(type: WaveformType, amplitude: float, frequency: float, options?: dict, %channels: int, %sample_rate: int) \-> Waveform
 .PP
 type: a WaveformType member; frequency in Hz. options: "channels" (default 2), "sample_rate" (default 48000).
 .SH METHOD
@@ -940,7 +940,7 @@ Sample rate.
 .PP
 Endless white, pink or brownian noise. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Noise(type: NoiseType, amplitude: float, options?: dict) \-> Noise
+.B Audio.Noise(type: NoiseType, amplitude: float, options?: dict, %channels: int, %seed: int) \-> Noise
 .PP
 type: a NoiseType member. options: "channels" (default 2), "seed" (default 0: the same noise every time).
 .SH METHOD
@@ -960,7 +960,7 @@ A NoiseType member.
 .PP
 An endless pulse wave: a square wave whose high part lasts a chosen share of each period. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.PulseWave(duty_cycle: float, amplitude: float, frequency: float, options?: dict) \-> PulseWave
+.B Audio.PulseWave(duty_cycle: float, amplitude: float, frequency: float, options?: dict, %channels: int, %sample_rate: int) \-> PulseWave
 .PP
 duty_cycle from 0 to 1 (0.5 is a square wave). options: "channels" (default 2), "sample_rate" (default 48000).
 .SH METHOD
@@ -984,7 +984,7 @@ Sample rate.
 .PP
 Writes samples to a WAV file. The file is finished when the encoder goes (or on close()). Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Encoder(path: str, options: dict) \-> Encoder
+.B Audio.Encoder(path: str, options?: dict, %channels: int, %sample_rate: int, %format: Format) \-> Encoder
 .PP
 options: "channels", "sample_rate" (both required), "format": how samples are stored, a Format member (S16 is the default; U8, S24, S32 or F32).
 .SH METHOD
@@ -1028,7 +1028,7 @@ True once the resource was released.
 .PP
 The backend in use.
 .SH METHOD
-.B Context.get_devices() \-> dict
+.B Context.get_devices() \-> dict[str, list[dict[str, int | str | bool]]]
 .PP
 {"playback": [...], "capture": [...]}, each device a dict {"name", "is_default", "index"}.
 .SH METHOD
@@ -1040,7 +1040,7 @@ True when the backend can capture what is being played.
 .PP
 A playback, capture, duplex or loopback device. Playback plays what write() queues; capture keeps what it hears for read(). The device stops and closes when it goes. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Device(type: DeviceType, options?: dict) \-> Device
+.B Audio.Device(type: DeviceType, options?: dict, %channels: int, %capture_channels: int, %sample_rate: int, %buffer_frames: int, %period_frames: int, %backends: Backend | list[Backend], %playback_device: int, %capture_device: int) \-> Device
 .PP
 type: DeviceType.PLAYBACK, CAPTURE, DUPLEX (both) or LOOPBACK (capture what the system plays). options: "channels" (default 2), "capture_channels" (default: channels), "sample_rate" (default 48000), "buffer_frames" (size of each queue, default 1 second), "period_frames", "backends" (as for Context, Backend members), "playback_device", "capture_device" (the index from Context.get_devices for those backends).
 .SH METHOD
@@ -1376,7 +1376,7 @@ A fader at full volume.
 .PP
 Apply the fade.
 .SH METHOD
-.B Fader.set_fade(from: float, to: float, frames: int, start_offset?: int) \-> None
+.B Fader.set_fade(from_volume: float, to_volume: float, frames: int, start_offset?: int) \-> None
 .PP
 Fade from one volume to another over a number of frames; from \-1 starts at the current volume. start_offset delays the start by that many frames.
 .SH METHOD
@@ -1448,7 +1448,7 @@ Speed of sound for the Doppler effect (default 343.3).
 .PP
 Speed of sound.
 .SH METHOD
-.B SpatializerListener.set_enabled(on: bool) \-> None
+.B SpatializerListener.set_enabled(enabled: bool) \-> None
 .PP
 A disabled listener hears nothing.
 .SH METHOD
@@ -1588,7 +1588,7 @@ channels_out.
 .PP
 Changes the sample rate of a signal, in pieces. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Resampler(channels: int, rate_in: int, rate_out: int, options?: dict) \-> Resampler
+.B Audio.Resampler(channels: int, rate_in: int, rate_out: int, options?: dict, %algorithm: ResampleAlgorithm, %order: int) \-> Resampler
 .PP
 options: "algorithm" (a ResampleAlgorithm member), "order" (low\-pass order of the linear resampler, 0 to 8, default 4).
 .SH METHOD
@@ -1640,7 +1640,7 @@ Convert interleaved samples.
 .PP
 Changes channels and sample rate in one step. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.DataConverter(channels_in: int, channels_out: int, rate_in: int, rate_out: int, options?: dict) \-> DataConverter
+.B Audio.DataConverter(channels_in: int, channels_out: int, rate_in: int, rate_out: int, options?: dict, %mix_mode: ChannelMixMode, %allow_dynamic_sample_rate: bool) \-> DataConverter
 .PP
 options: "mix_mode" (a ChannelMixMode member), "allow_dynamic_sample_rate" (bool: lets set_rate be used later).
 .SH METHOD
@@ -1672,7 +1672,7 @@ Forget held\-back frames.
 .PP
 A WAV file read with every detail dr_wav offers: RIFF, RIFX, Wave64, RF64 and AIFF containers; PCM, IEEE float, A\-law, mu\-law, MS ADPCM and IMA ADPCM; raw bytes; and every metadata chunk. The file closes when the object goes. Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.Wav(source: str | list[int], options?: dict) \-> Wav
+.B Audio.Wav(source: str | list[int], options?: dict, %metadata: bool, %sequential: bool) \-> Wav
 .PP
 source: a path, or the bytes of a WAV file. options: "metadata": false skips reading metadata (default true); "sequential": true reads straight through without seeking (no metadata then).
 .SH METHOD
@@ -1704,7 +1704,7 @@ How samples are stored, a WavFormat member (OTHER for a format dr_wav has no nam
 .PP
 A Container member.
 .SH METHOD
-.B Wav.get_fmt() \-> dict
+.B Wav.get_fmt() \-> dict[str, int | list[int]]
 .PP
 The fmt chunk as stored: format_tag, channels, sample_rate, avg_bytes_per_sec, block_align, bits_per_sample, extended_size, valid_bits_per_sample, channel_mask, sub_format (16 bytes).
 .SH METHOD
@@ -1736,7 +1736,7 @@ The next frames as interleaved 32\-bit integers.
 .PP
 The next bytes of the data chunk exactly as stored (any format, also ADPCM blocks).
 .SH METHOD
-.B Wav.get_metadata() \-> list[dict]
+.B Wav.get_metadata() \-> list[dict[str, json]]
 .PP
 Every metadata chunk read, in file order. Each dict has "type": "cue" (points), "smpl" (sampler and loops), "inst", "acid", "bext" (broadcast extension), "label", "note", "region" (labelled cue region), "info" (key and text) or "unknown" (id, location, data). The same dicts are accepted by WavWriter.
 .SH CLASS
@@ -1744,11 +1744,11 @@ Every metadata chunk read, in file order. Each dict has "type": "cue" (points), 
 .PP
 Writes a WAV file, or WAV bytes in memory, in any format and container dr_wav writes, with metadata. The file is complete when the writer goes or on finish(). Owns a resource: released by close(), by `delete`, or when the last reference dies.
 .SH CONSTRUCTOR
-.B Audio.WavWriter(target: str | None, options: dict) \-> WavWriter
+.B Audio.WavWriter(target: str | None, options?: dict, %channels: int, %sample_rate: int, %format: WavFormat, %bits_per_sample: int, %container: Container, %metadata: list[dict[str, json]]) \-> WavWriter
 .PP
 target: a path, or None to write into memory (finish() returns the bytes). options: "channels" and "sample_rate" (required), "format": a WavFormat member, PCM (default), IEEE_FLOAT, ALAW or MULAW; "bits_per_sample": 8, 16 (default for PCM), 24, 32 (default for IEEE_FLOAT) or 64; "container": a Container member, RIFF (default), W64 or RF64; "metadata": a list of dicts as Wav.get_metadata() returns them (riff and rf64 only).
 .SH STATIC
-.B WavWriter.target_write_size_bytes(options: dict, frames: int) \-> int
+.B WavWriter.target_write_size_bytes(options: dict[str, json], frames: int) \-> int
 .PP
 The size in bytes of a WAV file with this many frames. options: "channels" and "sample_rate" (required), "format": a WavFormat member, PCM (default), IEEE_FLOAT, ALAW or MULAW; "bits_per_sample": 8, 16 (default for PCM), 24, 32 (default for IEEE_FLOAT) or 64; "container": a Container member, RIFF (default), W64 or RF64; "metadata": a list of dicts as Wav.get_metadata() returns them (riff and rf64 only).
 .SH METHOD

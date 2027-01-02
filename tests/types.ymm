@@ -1,0 +1,36 @@
+#mode=strict
+~ full types: options by %name, typed results, a typed callback
+import Audio
+define function main() -> None: {
+   let const w := Audio.Waveform(Audio.WaveformType.SINE, 0.5, 1000.0, %channels = 1, %sample_rate = 8000)
+   let const s: list[float] = w.read_pcm_frames(8)
+   let const fmt: dict[str, int] = w.get_data_format()
+   println(length(s), fmt["channels"], fmt["sample_rate"])
+   let const n := Audio.Noise(Audio.NoiseType.WHITE, 1.0, %seed = 7)
+   println(length(n.read_pcm_frames(4)))
+   let const e := Audio.Engine(%no_device = true, %channels = 2, %sample_rate = 8000, %volume = 0.5)
+   let const enc := Audio.Encoder("types_tmp.wav", %channels = 1, %sample_rate = 8000, %format = Audio.Format.S16)
+   println(enc.write_pcm_frames(s))
+   enc.close()
+   let const whole: dict[str, list[float] | int] = Audio.Decoder.decode_file("types_tmp.wav", %channels = 2)
+   println(whole["frames"], whole["channels"])
+   let const ww := Audio.WavWriter(None, %channels = 1, %sample_rate = 8000, %format = Audio.WavFormat.IEEE_FLOAT, %metadata = [{"type": Audio.MetadataType.INFO, "key": Audio.InfoKey.TITLE, "text": "t"}])
+   println(ww.write_pcm_frames(s))
+   let const raw: list[int] = ww.finish()
+   let const wav := Audio.Wav(raw, %metadata = true)
+   let const fmtchunk: dict[str, int | list[int]] = wav.get_fmt()
+   let const meta: list[dict[str, json]] = wav.get_metadata()
+   println(fmtchunk["channels"], length(meta), Audio.WavWriter.target_write_size_bytes({"channels": 1, "sample_rate": 8000}, 8))
+   let const c := Audio.Context(Audio.Backend.NULL)
+   let const devices: dict[str, list[dict[str, int | str | bool]]] = c.get_devices()
+   println(length(devices["playback"]) > 0)
+   let hits := 0
+   let const snd := Audio.Sound(e, Audio.AudioBuffer(s, 1, 8000), None, Audio.SoundFlag.NO_SPATIALIZATION)
+   snd.set_end_callback(define lambda function<<@hits>>() -> None: { hits += 1 })
+   snd.start()
+   e.read_pcm_frames(64)
+   println(Audio.poll() >= 0)
+   let const mixed := Audio.Resampler(1, 8000, 16000, %order = 2)
+   println(length(mixed.process_pcm_frames(s)) > 0)
+   println(hits)
+}

@@ -14,6 +14,8 @@ and the dicts the library returns use snake_case keys, and every fixed set of va
 (`Audio.SoundFlag`) are passed as extra arguments: `Audio.Sound(engine, "a.ogg", None, Audio.SoundFlag.STREAM,
 Audio.SoundFlag.LOOPING)`.
 
+Every options dict is also given by name in a strict file: `Audio.Engine(%no_device = true, %channels = 2, %sample_rate = 48000)` is `Audio.Engine({"no_device": true, "channels": 2, "sample_rate": 48000})`.
+
 - **Engine:** mixes and spatializes sounds; plays to the default device, or runs without one (`no_device`) so a
   program can pull mixed frames with `read_pcm_frames`. Listeners, master volume, time.
 - **Sound** from a file or any DataSource: volume, pan, pitch, 3D position, direction, velocity, cones, attenuation,

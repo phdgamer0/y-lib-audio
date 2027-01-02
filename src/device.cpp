@@ -94,7 +94,7 @@ void registerDevice(Module &m) {
 		return new ResP(makeContext(a, a.has(0) ? a.v(0) : Value::None(), "Audio.Context"));
 	});
 	C.method("get_backend", {}, "Backend", "The backend in use.", [](Args &a) { return enumValue(self<ma_context>(a)->backend); });
-	C.method("get_devices", {}, "dict", "{\"playback\": [...], \"capture\": [...]}, each device a dict {\"name\", \"is_default\", \"index\"}.", [](Args &a) {
+	C.method("get_devices", {}, "dict[str, list[dict[str, int | str | bool]]]", "{\"playback\": [...], \"capture\": [...]}, each device a dict {\"name\", \"is_default\", \"index\"}.", [](Args &a) {
 		ma_device_info *pi = nullptr, *ci = nullptr;
 		ma_uint32 pn = 0, cn = 0;
 		check(ma_context_get_devices(self<ma_context>(a), &pi, &pn, &ci, &cn), a, "Audio.Context.get_devices");
@@ -113,7 +113,7 @@ void registerDevice(Module &m) {
 
 	Class &D = m.cls("Device", "A playback, capture, duplex or loopback device. Playback plays what write() queues; capture keeps what it hears for read(). The device stops and closes when it goes.");
 	D.resource(releaseRes);
-	D.ctor({{"type", "DeviceType"}, {"options?", "dict"}}, "type: DeviceType.PLAYBACK, CAPTURE, DUPLEX (both) or LOOPBACK (capture what the system plays). options: \"channels\" (default 2), \"capture_channels\" (default: channels), \"sample_rate\" (default 48000), \"buffer_frames\" (size of each queue, default 1 second), \"period_frames\", \"backends\" (as for Context, Backend members), \"playback_device\", \"capture_device\" (the index from Context.get_devices for those backends).", [](Args &a) -> void * {
+	D.ctor({{"type", "DeviceType"}, {"options?", "dict"}, {"%channels", "int"}, {"%capture_channels", "int"}, {"%sample_rate", "int"}, {"%buffer_frames", "int"}, {"%period_frames", "int"}, {"%backends", "Backend | list[Backend]"}, {"%playback_device", "int"}, {"%capture_device", "int"}}, "type: DeviceType.PLAYBACK, CAPTURE, DUPLEX (both) or LOOPBACK (capture what the system plays). options: \"channels\" (default 2), \"capture_channels\" (default: channels), \"sample_rate\" (default 48000), \"buffer_frames\" (size of each queue, default 1 second), \"period_frames\", \"backends\" (as for Context, Backend members), \"playback_device\", \"capture_device\" (the index from Context.get_devices for those backends).", [](Args &a) -> void * {
 		const std::string fn = "Audio.Device";
 		ma_device_type type = enumOf(a.i(0), TYPES, a, fn, "device type");
 		Opts o(a, 1, fn);

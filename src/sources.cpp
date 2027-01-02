@@ -117,13 +117,13 @@ void registerSources(Module &m) {
 		check(r, a, "Audio.DataSource.get_length_in_seconds");
 		return Value::Float(c);
 	});
-	D.method("get_data_format", {}, "dict", "{\"format\", \"channels\", \"sample_rate\"}.", [](Args &a) {
+	D.method("get_data_format", {}, "dict[str, int]", "{\"format\", \"channels\", \"sample_rate\"}.", [](Args &a) {
 		ma_format f;
 		ma_uint32 ch = 0, sr = 0;
 		check(ma_data_source_get_data_format(src(a), &f, &ch, &sr, nullptr, 0), a, "Audio.DataSource.get_data_format");
 		return dictOf({{"format", enumValue(f)}, {"channels", Value::Int(ch)}, {"sample_rate", Value::Int(sr)}});
 	});
-	D.method("set_looping", {{"on", "bool"}}, "None", "Start again at the end (of the range, or at the loop point).", [](Args &a) { check(ma_data_source_set_looping(src(a), a.b(0)), a, "Audio.DataSource.set_looping"); return Value::None(); });
+	D.method("set_looping", {{"enabled", "bool"}}, "None", "Start again at the end (of the range, or at the loop point).", [](Args &a) { check(ma_data_source_set_looping(src(a), a.b(0)), a, "Audio.DataSource.set_looping"); return Value::None(); });
 	D.method("is_looping", {}, "bool", "True when looping.", [](Args &a) { return Value::Bool(ma_data_source_is_looping(src(a))); });
 	D.method("set_range_in_pcm_frames", {{"begin", "int"}, {"end", "int"}}, "None", "Play only the frames from begin to end.", [](Args &a) {
 		if (a.i(1) < a.i(0)) throw ValueError("Audio.DataSource.set_range_in_pcm_frames: end is before begin", a.line, a.col);
@@ -162,7 +162,7 @@ void registerSources(Module &m) {
 	// ---------------------------------------------------------------------------------------- decoder
 	Class &Dec = m.cls("Decoder", "Reads a WAV, FLAC, MP3 or Ogg Vorbis file (or its bytes) as float samples, converted to the channels and sample rate asked for.");
 	Dec.inherits(D);
-	Dec.ctor({{"input", "str | list[int]"}, {"options?", "dict"}}, "input is a path, or the bytes of a file. options: \"channels\", \"sample_rate\" (default: those of the file), \"encoding\" (an Encoding member: WAV, FLAC, MP3 or VORBIS skips format detection).", [](Args &a) -> void * {
+	Dec.ctor({{"input", "str | list[int]"}, {"options?", "dict"}, {"%channels", "int"}, {"%sample_rate", "int"}, {"%encoding", "Encoding"}}, "input is a path, or the bytes of a file. options: \"channels\", \"sample_rate\" (default: those of the file), \"encoding\" (an Encoding member: WAV, FLAC, MP3 or VORBIS skips format detection).", [](Args &a) -> void * {
 		Opts o(a, 1, "Audio.Decoder");
 		ma_decoder_config c = decoderConfig(o, a);
 		auto b = std::make_shared<DecoderBox>();
@@ -181,7 +181,7 @@ void registerSources(Module &m) {
 		check(ma_decoder_get_available_frames(self<ma_decoder>(a), &n), a, "Audio.Decoder.get_available_frames");
 		return Value::Int((long long)n);
 	});
-	Dec.staticFn("decode_file", {{"path", "str"}, {"options?", "dict"}}, "dict", "Decode a whole file: {\"samples\", \"frames\", \"channels\", \"sample_rate\"}. options as for Decoder.", [](Args &a) {
+	Dec.staticFn("decode_file", {{"path", "str"}, {"options?", "dict"}, {"%channels", "int"}, {"%sample_rate", "int"}, {"%encoding", "Encoding"}}, "dict[str, list[float] | int]", "Decode a whole file: {\"samples\", \"frames\", \"channels\", \"sample_rate\"}. options as for Decoder.", [](Args &a) {
 		Opts o(a, 1, "Audio.Decoder.decode_file");
 		ma_decoder_config c = decoderConfig(o, a);
 		ma_uint64 frames = 0;
@@ -191,7 +191,7 @@ void registerSources(Module &m) {
 		ma_free(pcm, nullptr);
 		return v;
 	});
-	Dec.staticFn("decode_memory", {{"bytes", "list[int]"}, {"options?", "dict"}}, "dict", "Decode the bytes of a whole file. Same result as decode_file.", [](Args &a) {
+	Dec.staticFn("decode_memory", {{"bytes", "list[int]"}, {"options?", "dict"}, {"%channels", "int"}, {"%sample_rate", "int"}, {"%encoding", "Encoding"}}, "dict[str, list[float] | int]", "Decode the bytes of a whole file. Same result as decode_file.", [](Args &a) {
 		std::vector<ma_uint8> bytes = bytesArg(a.v(0), a, "Audio.Decoder.decode_memory");
 		Opts o(a, 1, "Audio.Decoder.decode_memory");
 		ma_decoder_config c = decoderConfig(o, a);
@@ -242,7 +242,7 @@ void registerSources(Module &m) {
 	// ---------------------------------------------------------------------------------------- generators
 	Class &W = m.cls("Waveform", "An endless sine, square, triangle or sawtooth wave.");
 	W.inherits(D);
-	W.ctor({{"type", "WaveformType"}, {"amplitude", "float"}, {"frequency", "float"}, {"options?", "dict"}}, "type: a WaveformType member; frequency in Hz. options: \"channels\" (default 2), \"sample_rate\" (default 48000).", [](Args &a) -> void * {
+	W.ctor({{"type", "WaveformType"}, {"amplitude", "float"}, {"frequency", "float"}, {"options?", "dict"}, {"%channels", "int"}, {"%sample_rate", "int"}}, "type: a WaveformType member; frequency in Hz. options: \"channels\" (default 2), \"sample_rate\" (default 48000).", [](Args &a) -> void * {
 		Opts o(a, 3, "Audio.Waveform");
 		ma_uint32 ch = channelsArg(a, o.i("channels", 2), "Audio.Waveform"), sr = (ma_uint32)o.i("sample_rate", 48000);
 		o.done("channels, sample_rate");
@@ -260,7 +260,7 @@ void registerSources(Module &m) {
 
 	Class &No = m.cls("Noise", "Endless white, pink or brownian noise.");
 	No.inherits(D);
-	No.ctor({{"type", "NoiseType"}, {"amplitude", "float"}, {"options?", "dict"}}, "type: a NoiseType member. options: \"channels\" (default 2), \"seed\" (default 0: the same noise every time).", [](Args &a) -> void * {
+	No.ctor({{"type", "NoiseType"}, {"amplitude", "float"}, {"options?", "dict"}, {"%channels", "int"}, {"%seed", "int"}}, "type: a NoiseType member. options: \"channels\" (default 2), \"seed\" (default 0: the same noise every time).", [](Args &a) -> void * {
 		Opts o(a, 2, "Audio.Noise");
 		ma_uint32 ch = channelsArg(a, o.i("channels", 2), "Audio.Noise");
 		ma_int32 seed = (ma_int32)o.i("seed", 0);
@@ -278,7 +278,7 @@ void registerSources(Module &m) {
 
 	Class &P = m.cls("PulseWave", "An endless pulse wave: a square wave whose high part lasts a chosen share of each period.");
 	P.inherits(D);
-	P.ctor({{"duty_cycle", "float"}, {"amplitude", "float"}, {"frequency", "float"}, {"options?", "dict"}}, "duty_cycle from 0 to 1 (0.5 is a square wave). options: \"channels\" (default 2), \"sample_rate\" (default 48000).", [](Args &a) -> void * {
+	P.ctor({{"duty_cycle", "float"}, {"amplitude", "float"}, {"frequency", "float"}, {"options?", "dict"}, {"%channels", "int"}, {"%sample_rate", "int"}}, "duty_cycle from 0 to 1 (0.5 is a square wave). options: \"channels\" (default 2), \"sample_rate\" (default 48000).", [](Args &a) -> void * {
 		Opts o(a, 3, "Audio.PulseWave");
 		ma_uint32 ch = channelsArg(a, o.i("channels", 2), "Audio.PulseWave"), sr = (ma_uint32)o.i("sample_rate", 48000);
 		o.done("channels, sample_rate");
@@ -303,7 +303,7 @@ void registerSources(Module &m) {
 	// ---------------------------------------------------------------------------------------- encoder
 	Class &En = m.cls("Encoder", "Writes samples to a WAV file. The file is finished when the encoder goes (or on close()).");
 	En.resource(releaseRes);
-	En.ctor({{"path", "str"}, {"options", "dict"}}, "options: \"channels\", \"sample_rate\" (both required), \"format\": how samples are stored, a Format member (S16 is the default; U8, S24, S32 or F32).", [](Args &a) -> void * {
+	En.ctor({{"path", "str"}, {"options?", "dict"}, {"%channels", "int"}, {"%sample_rate", "int"}, {"%format", "Format"}}, "options: \"channels\", \"sample_rate\" (both required), \"format\": how samples are stored, a Format member (S16 is the default; U8, S24, S32 or F32).", [](Args &a) -> void * {
 		Opts o(a, 1, "Audio.Encoder");
 		if (!o.has("channels") || !o.has("sample_rate"))
 			throw ValueError("Audio.Encoder: give \"channels\" and \"sample_rate\"", a.line, a.col);

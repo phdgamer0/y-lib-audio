@@ -236,7 +236,7 @@ void registerDsp(Module &m) {
 		check(ma_fader_process_pcm_frames(&b->obj, out.data(), in.data(), n), a, "Audio.Fader.process_pcm_frames");
 		return samplesValue(out.data(), out.size());
 	});
-	Fa.method("set_fade", {{"from", "float"}, {"to", "float"}, {"frames", "int"}, {"start_offset?", "int"}}, "None", "Fade from one volume to another over a number of frames; from -1 starts at the current volume. start_offset delays the start by that many frames.", [](Args &a) {
+	Fa.method("set_fade", {{"from_volume", "float"}, {"to_volume", "float"}, {"frames", "int"}, {"start_offset?", "int"}}, "None", "Fade from one volume to another over a number of frames; from -1 starts at the current volume. start_offset delays the start by that many frames.", [](Args &a) {
 		if (a.i(2) < 0) throw ValueError("Audio.Fader.set_fade: frames must not be negative", a.line, a.col);
 		ma_fader_set_fade_ex(&proc<ma_fader>(a)->obj, (float)a.f(0), (float)a.f(1), (ma_uint64)a.i(2), a.has(3) ? a.i(3) : 0);
 		return Value::None();
@@ -275,7 +275,7 @@ void registerDsp(Module &m) {
 	});
 	L.method("set_speed_of_sound", {{"speed", "float"}}, "None", "Speed of sound for the Doppler effect (default 343.3).", [lis](Args &a) { ma_spatializer_listener_set_speed_of_sound(lis(a), (float)a.f(0)); return Value::None(); });
 	L.method("get_speed_of_sound", {}, "float", "Speed of sound.", [lis](Args &a) { return Value::Float(ma_spatializer_listener_get_speed_of_sound(lis(a))); });
-	L.method("set_enabled", {{"on", "bool"}}, "None", "A disabled listener hears nothing.", [lis](Args &a) { ma_spatializer_listener_set_enabled(lis(a), a.b(0)); return Value::None(); });
+	L.method("set_enabled", {{"enabled", "bool"}}, "None", "A disabled listener hears nothing.", [lis](Args &a) { ma_spatializer_listener_set_enabled(lis(a), a.b(0)); return Value::None(); });
 	L.method("is_enabled", {}, "bool", "True when enabled.", [lis](Args &a) { return Value::Bool(ma_spatializer_listener_is_enabled(lis(a))); });
 
 	Class &Sp = m.cls("Spatializer", "Places a signal in 3D relative to a SpatializerListener: distance attenuation, direction, cones, Doppler.");
@@ -344,7 +344,7 @@ void registerDsp(Module &m) {
 	defEnum(m, "ResampleAlgorithm", "How a Resampler changes the rate.", ALGOS);
 	Class &R = m.cls("Resampler", "Changes the sample rate of a signal, in pieces.");
 	R.inherits(F);
-	R.ctor({{"channels", "int"}, {"rate_in", "int"}, {"rate_out", "int"}, {"options?", "dict"}}, "options: \"algorithm\" (a ResampleAlgorithm member), \"order\" (low-pass order of the linear resampler, 0 to 8, default 4).", [](Args &a) -> void * {
+	R.ctor({{"channels", "int"}, {"rate_in", "int"}, {"rate_out", "int"}, {"options?", "dict"}, {"%algorithm", "ResampleAlgorithm"}, {"%order", "int"}}, "options: \"algorithm\" (a ResampleAlgorithm member), \"order\" (low-pass order of the linear resampler, 0 to 8, default 4).", [](Args &a) -> void * {
 		const std::string fn = "Audio.Resampler";
 		Opts o(a, 3, fn);
 		ma_resample_algorithm alg = enumOf(o.i("algorithm", ma_resample_algorithm_linear), ALGOS, a, fn, "algorithm");
@@ -416,7 +416,7 @@ void registerDsp(Module &m) {
 
 	Class &Dc = m.cls("DataConverter", "Changes channels and sample rate in one step.");
 	Dc.inherits(F);
-	Dc.ctor({{"channels_in", "int"}, {"channels_out", "int"}, {"rate_in", "int"}, {"rate_out", "int"}, {"options?", "dict"}}, "options: \"mix_mode\" (a ChannelMixMode member), \"allow_dynamic_sample_rate\" (bool: lets set_rate be used later).", [](Args &a) -> void * {
+	Dc.ctor({{"channels_in", "int"}, {"channels_out", "int"}, {"rate_in", "int"}, {"rate_out", "int"}, {"options?", "dict"}, {"%mix_mode", "ChannelMixMode"}, {"%allow_dynamic_sample_rate", "bool"}}, "options: \"mix_mode\" (a ChannelMixMode member), \"allow_dynamic_sample_rate\" (bool: lets set_rate be used later).", [](Args &a) -> void * {
 		const std::string fn = "Audio.DataConverter";
 		Opts o(a, 4, fn);
 		ma_data_converter_config c = ma_data_converter_config_init(ma_format_f32, ma_format_f32, chArg(a, 0, fn), chArg(a, 1, fn), rateArg(a, 2, fn), rateArg(a, 3, fn));

@@ -388,7 +388,7 @@ void registerWav(Module &m) {
 	               {"DISK_BASED", ma_dr_wav_acid_flag_disk_based}, {"ACIDIZER", ma_dr_wav_acid_flag_acidizer}});
 	Class &W = m.cls("Wav", "A WAV file read with every detail dr_wav offers: RIFF, RIFX, Wave64, RF64 and AIFF containers; PCM, IEEE float, A-law, mu-law, MS ADPCM and IMA ADPCM; raw bytes; and every metadata chunk. The file closes when the object goes.");
 	W.resource(releaseRes);
-	W.ctor({{"source", "str | list[int]"}, {"options?", "dict"}}, "source: a path, or the bytes of a WAV file. options: \"metadata\": false skips reading metadata (default true); \"sequential\": true reads straight through without seeking (no metadata then).", [](Args &a) -> void * {
+	W.ctor({{"source", "str | list[int]"}, {"options?", "dict"}, {"%metadata", "bool"}, {"%sequential", "bool"}}, "source: a path, or the bytes of a WAV file. options: \"metadata\": false skips reading metadata (default true); \"sequential\": true reads straight through without seeking (no metadata then).", [](Args &a) -> void * {
 		Opts o(a, 1, "Audio.Wav");
 		bool meta = o.b("metadata", true), seq = o.b("sequential", false);
 		o.done("metadata, sequential");
@@ -419,7 +419,7 @@ void registerWav(Module &m) {
 	W.method("get_bits_per_sample", {}, "int", "Bits per sample as stored.", [](Args &a) { return I(self<ma_dr_wav>(a)->bitsPerSample); });
 	W.method("get_format", {}, "WavFormat", "How samples are stored, a WavFormat member (OTHER for a format dr_wav has no name for; an extensible file is translated to its real format).", [](Args &a) { return (formatTagValue(self<ma_dr_wav>(a)->translatedFormatTag)); });
 	W.method("get_container", {}, "Container", "A Container member.", [](Args &a) { return enumValue(self<ma_dr_wav>(a)->container); });
-	W.method("get_fmt", {}, "dict", "The fmt chunk as stored: format_tag, channels, sample_rate, avg_bytes_per_sec, block_align, bits_per_sample, extended_size, valid_bits_per_sample, channel_mask, sub_format (16 bytes).", [](Args &a) {
+	W.method("get_fmt", {}, "dict[str, int | list[int]]", "The fmt chunk as stored: format_tag, channels, sample_rate, avg_bytes_per_sec, block_align, bits_per_sample, extended_size, valid_bits_per_sample, channel_mask, sub_format (16 bytes).", [](Args &a) {
 		const ma_dr_wav_fmt &f = self<ma_dr_wav>(a)->fmt;
 		return dictOf({{"format_tag", I(f.formatTag)}, {"channels", I(f.channels)}, {"sample_rate", I(f.sampleRate)}, {"avg_bytes_per_sec", I(f.avgBytesPerSec)}, {"block_align", I(f.blockAlign)}, {"bits_per_sample", I(f.bitsPerSample)},
 		               {"extended_size", I(f.extendedSize)}, {"valid_bits_per_sample", I(f.validBitsPerSample)}, {"channel_mask", I(f.channelMask)}, {"sub_format", B(f.subFormat, 16)}});
@@ -489,7 +489,7 @@ void registerWav(Module &m) {
 		buf.resize(ma_dr_wav_read_raw(w, n, buf.data()));
 		return bytesValue(buf);
 	});
-	W.method("get_metadata", {}, "list[dict]", "Every metadata chunk read, in file order. Each dict has \"type\": \"cue\" (points), \"smpl\" (sampler and loops), \"inst\", \"acid\", \"bext\" (broadcast extension), \"label\", \"note\", \"region\" (labelled cue region), \"info\" (key and text) or \"unknown\" (id, location, data). The same dicts are accepted by WavWriter.", [](Args &a) {
+	W.method("get_metadata", {}, "list[dict[str, json]]", "Every metadata chunk read, in file order. Each dict has \"type\": \"cue\" (points), \"smpl\" (sampler and loops), \"inst\", \"acid\", \"bext\" (broadcast extension), \"label\", \"note\", \"region\" (labelled cue region), \"info\" (key and text) or \"unknown\" (id, location, data). The same dicts are accepted by WavWriter.", [](Args &a) {
 		ma_dr_wav *w = self<ma_dr_wav>(a);
 		std::vector<Value> out;
 		for (ma_uint32 i = 0; i < w->metadataCount; i++)
@@ -499,7 +499,7 @@ void registerWav(Module &m) {
 
 	Class &WW = m.cls("WavWriter", "Writes a WAV file, or WAV bytes in memory, in any format and container dr_wav writes, with metadata. The file is complete when the writer goes or on finish().");
 	WW.resource(releaseRes);
-	WW.ctor({{"target", "str | None"}, {"options", "dict"}}, std::string("target: a path, or None to write into memory (finish() returns the bytes). ") + WRITER_OPTIONS, [](Args &a) -> void * {
+	WW.ctor({{"target", "str | None"}, {"options?", "dict"}, {"%channels", "int"}, {"%sample_rate", "int"}, {"%format", "WavFormat"}, {"%bits_per_sample", "int"}, {"%container", "Container"}, {"%metadata", "list[dict[str, json]]"}}, std::string("target: a path, or None to write into memory (finish() returns the bytes). ") + WRITER_OPTIONS, [](Args &a) -> void * {
 		Opts o(a, 1, "Audio.WavWriter");
 		WriterSpec spec = writerSpec(o, a);
 		auto b = std::make_shared<WavWriterBox>();
@@ -553,7 +553,7 @@ void registerWav(Module &m) {
 		return memory ? bytesValue(b->mem) : Value::List();
 	});
 
-	WW.staticFn("target_write_size_bytes", {{"options", "dict"}, {"frames", "int"}}, "int", std::string("The size in bytes of a WAV file with this many frames. ") + WRITER_OPTIONS, [](Args &a) {
+	WW.staticFn("target_write_size_bytes", {{"options", "dict[str, json]"}, {"frames", "int"}}, "int", std::string("The size in bytes of a WAV file with this many frames. ") + WRITER_OPTIONS, [](Args &a) {
 		Opts o(a, 0, "Audio.WavWriter.target_write_size_bytes");
 		WriterSpec spec = writerSpec(o, a);
 		if (a.i(1) < 0)

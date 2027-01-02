@@ -58,7 +58,7 @@ void registerEngine(Module &m) {
 	Class &E = m.cls("Engine", "Mixes sounds and plays them on the default playback device, with 3D positions and listeners. With the option no_device it plays nothing and read() returns the mixed samples instead (for offline rendering and tests).");
 	engineClass = &E;
 	E.resource(releaseRes);
-	E.ctor({{"options?", "dict"}}, "options: \"sample_rate\", \"channels\" (default: those of the device; required with no_device), \"listeners\" (1 to 4, default 1), \"no_device\" (bool), \"no_auto_start\" (bool), \"period_frames\", \"period_milliseconds\", \"volume\".", [](Args &a) -> void * {
+	E.ctor({{"options?", "dict"}, {"%sample_rate", "int"}, {"%channels", "int"}, {"%listeners", "int"}, {"%no_device", "bool"}, {"%no_auto_start", "bool"}, {"%period_frames", "int"}, {"%period_milliseconds", "int"}, {"%volume", "float"}}, "options: \"sample_rate\", \"channels\" (default: those of the device; required with no_device), \"listeners\" (1 to 4, default 1), \"no_device\" (bool), \"no_auto_start\" (bool), \"period_frames\", \"period_milliseconds\", \"volume\".", [](Args &a) -> void * {
 		Opts o(a, 0, "Audio.Engine");
 		ma_engine_config cfg = ma_engine_config_init();
 		cfg.sampleRate = (ma_uint32)o.i("sample_rate", 0);
@@ -134,7 +134,7 @@ void registerEngine(Module &m) {
 		ma_engine_listener_get_cone(e, listenerArg(a, 0, e), &i, &o, &g);
 		return Value::List({Value::Float(i), Value::Float(o), Value::Float(g)});
 	});
-	E.method("listener_set_enabled", {{"listener", "int"}, {"on", "bool"}}, "None", "Turn a listener on or off.", [eng](Args &a) {
+	E.method("listener_set_enabled", {{"listener", "int"}, {"enabled", "bool"}}, "None", "Turn a listener on or off.", [eng](Args &a) {
 		ma_engine *e = eng(a);
 		ma_engine_listener_set_enabled(e, listenerArg(a, 0, e), a.b(1));
 		return Value::None();
@@ -270,7 +270,7 @@ void registerEngine(Module &m) {
 	G.method("get_attenuation_model", {}, "AttenuationModel", "The distance attenuation model.", [](Args &a) { return enumValue(ma_sound_get_attenuation_model(snd(a))); });
 	G.method("set_positioning", {{"positioning", "Positioning"}}, "None", "Positioning.ABSOLUTE (default: in the world) or Positioning.RELATIVE (to the listener).", [](Args &a) { ma_sound_set_positioning(snd(a), enumOf(a.i(0), POSITIONING, a, "Audio.Sound.set_positioning", "positioning")); return Value::None(); });
 	G.method("get_positioning", {}, "Positioning", "A Positioning member.", [](Args &a) { return enumValue(ma_sound_get_positioning(snd(a))); });
-	G.method("set_spatialization_enabled", {{"on", "bool"}}, "None", "Turn 3D processing on or off.", [](Args &a) { ma_sound_set_spatialization_enabled(snd(a), a.b(0)); return Value::None(); });
+	G.method("set_spatialization_enabled", {{"enabled", "bool"}}, "None", "Turn 3D processing on or off.", [](Args &a) { ma_sound_set_spatialization_enabled(snd(a), a.b(0)); return Value::None(); });
 	G.method("is_spatialization_enabled", {}, "bool", "True when 3D processing is on.", [](Args &a) { return Value::Bool(ma_sound_is_spatialization_enabled(snd(a))); });
 	G.method("set_pinned_listener_index", {{"listener", "int"}}, "None", "Always use this listener (instead of the closest one).", [](Args &a) {
 		ma_sound *s = snd(a);
@@ -288,8 +288,8 @@ void registerEngine(Module &m) {
 		ma_sound_get_cone(snd(a), &i, &o, &g);
 		return Value::List({Value::Float(i), Value::Float(o), Value::Float(g)});
 	});
-	G.method("set_fade_in_pcm_frames", {{"from", "float"}, {"to", "float"}, {"frames", "int"}}, "None", "Fade the volume from one value to another over a number of frames (from -1: from the current volume).", [](Args &a) { ma_sound_set_fade_in_pcm_frames(snd(a), (float)a.f(0), (float)a.f(1), u64(a, 2, "frames")); return Value::None(); });
-	G.method("set_fade_in_milliseconds", {{"from", "float"}, {"to", "float"}, {"milliseconds", "int"}}, "None", "Fade the volume over a time.", [](Args &a) { ma_sound_set_fade_in_milliseconds(snd(a), (float)a.f(0), (float)a.f(1), u64(a, 2, "time")); return Value::None(); });
+	G.method("set_fade_in_pcm_frames", {{"from_volume", "float"}, {"to_volume", "float"}, {"frames", "int"}}, "None", "Fade the volume from one value to another over a number of frames (from -1: from the current volume).", [](Args &a) { ma_sound_set_fade_in_pcm_frames(snd(a), (float)a.f(0), (float)a.f(1), u64(a, 2, "frames")); return Value::None(); });
+	G.method("set_fade_in_milliseconds", {{"from_volume", "float"}, {"to_volume", "float"}, {"milliseconds", "int"}}, "None", "Fade the volume over a time.", [](Args &a) { ma_sound_set_fade_in_milliseconds(snd(a), (float)a.f(0), (float)a.f(1), u64(a, 2, "time")); return Value::None(); });
 	G.method("get_current_fade_volume", {}, "float", "The fade's volume now.", [](Args &a) { return Value::Float(ma_sound_get_current_fade_volume(snd(a))); });
 	G.method("set_start_time_in_pcm_frames", {{"global_time", "int"}}, "None", "Start when the engine's clock reaches a time in frames.", [](Args &a) { ma_sound_set_start_time_in_pcm_frames(snd(a), u64(a, 0, "time")); return Value::None(); });
 	G.method("set_start_time_in_milliseconds", {{"global_time", "int"}}, "None", "Start when the engine's clock reaches a time in milliseconds.", [](Args &a) { ma_sound_set_start_time_in_milliseconds(snd(a), u64(a, 0, "time")); return Value::None(); });
@@ -343,7 +343,7 @@ void registerEngine(Module &m) {
 		b->fin = ma_sound_uninit;
 		return made(*soundClass, b);
 	});
-	S.method("set_looping", {{"on", "bool"}}, "None", "Start again at the end.", [](Args &a) { ma_sound_set_looping(snd(a), a.b(0)); return Value::None(); });
+	S.method("set_looping", {{"enabled", "bool"}}, "None", "Start again at the end.", [](Args &a) { ma_sound_set_looping(snd(a), a.b(0)); return Value::None(); });
 	S.method("is_looping", {}, "bool", "True when looping.", [](Args &a) { return Value::Bool(ma_sound_is_looping(snd(a))); });
 	S.method("at_end", {}, "bool", "True when the sound has played to its end.", [](Args &a) { return Value::Bool(ma_sound_at_end(snd(a))); });
 	S.method("seek_to_pcm_frame", {{"frame", "int"}}, "None", "Move to a frame.", [](Args &a) { check(ma_sound_seek_to_pcm_frame(snd(a), u64(a, 0, "frame")), a, "Audio.Sound.seek_to_pcm_frame"); return Value::None(); });
@@ -373,7 +373,7 @@ void registerEngine(Module &m) {
 		check(ma_sound_get_length_in_seconds(snd(a), &c), a, "Audio.Sound.get_length_in_seconds");
 		return Value::Float(c);
 	});
-	S.method("get_data_format", {}, "dict", "{\"format\", \"channels\", \"sample_rate\"} of the sound's data.", [](Args &a) {
+	S.method("get_data_format", {}, "dict[str, int]", "{\"format\", \"channels\", \"sample_rate\"} of the sound's data.", [](Args &a) {
 		ma_format f;
 		ma_uint32 ch = 0, sr = 0;
 		check(ma_sound_get_data_format(snd(a), &f, &ch, &sr, nullptr, 0), a, "Audio.Sound.get_data_format");
@@ -381,15 +381,15 @@ void registerEngine(Module &m) {
 	});
 	S.method("stop_with_fade_in_pcm_frames", {{"frames", "int"}}, "None", "Fade out over a number of frames, then stop.", [](Args &a) { check(ma_sound_stop_with_fade_in_pcm_frames(snd(a), u64(a, 0, "frames")), a, "Audio.Sound.stop_with_fade_in_pcm_frames"); return Value::None(); });
 	S.method("stop_with_fade_in_milliseconds", {{"milliseconds", "int"}}, "None", "Fade out over a time, then stop.", [](Args &a) { check(ma_sound_stop_with_fade_in_milliseconds(snd(a), u64(a, 0, "time")), a, "Audio.Sound.stop_with_fade_in_milliseconds"); return Value::None(); });
-	S.method("set_fade_start_in_pcm_frames", {{"from", "float"}, {"to", "float"}, {"frames", "int"}, {"global_time", "int"}}, "None", "A fade that begins when the engine's clock reaches a time in frames.", [](Args &a) { ma_sound_set_fade_start_in_pcm_frames(snd(a), (float)a.f(0), (float)a.f(1), u64(a, 2, "frames"), u64(a, 3, "time")); return Value::None(); });
-	S.method("set_fade_start_in_milliseconds", {{"from", "float"}, {"to", "float"}, {"milliseconds", "int"}, {"global_time", "int"}}, "None", "A fade that begins when the engine's clock reaches a time in milliseconds.", [](Args &a) { ma_sound_set_fade_start_in_milliseconds(snd(a), (float)a.f(0), (float)a.f(1), u64(a, 2, "time"), u64(a, 3, "time")); return Value::None(); });
+	S.method("set_fade_start_in_pcm_frames", {{"from_volume", "float"}, {"to_volume", "float"}, {"frames", "int"}, {"global_time", "int"}}, "None", "A fade that begins when the engine's clock reaches a time in frames.", [](Args &a) { ma_sound_set_fade_start_in_pcm_frames(snd(a), (float)a.f(0), (float)a.f(1), u64(a, 2, "frames"), u64(a, 3, "time")); return Value::None(); });
+	S.method("set_fade_start_in_milliseconds", {{"from_volume", "float"}, {"to_volume", "float"}, {"milliseconds", "int"}, {"global_time", "int"}}, "None", "A fade that begins when the engine's clock reaches a time in milliseconds.", [](Args &a) { ma_sound_set_fade_start_in_milliseconds(snd(a), (float)a.f(0), (float)a.f(1), u64(a, 2, "time"), u64(a, 3, "time")); return Value::None(); });
 	S.method("set_stop_time_with_fade_in_pcm_frames", {{"global_time", "int"}, {"fade_frames", "int"}}, "None", "Fade out and stop at a time on the engine's clock (frames).", [](Args &a) { ma_sound_set_stop_time_with_fade_in_pcm_frames(snd(a), u64(a, 0, "time"), u64(a, 1, "frames")); return Value::None(); });
 	S.method("set_stop_time_with_fade_in_milliseconds", {{"global_time", "int"}, {"fade_milliseconds", "int"}}, "None", "Fade out and stop at a time on the engine's clock (milliseconds).", [](Args &a) { ma_sound_set_stop_time_with_fade_in_milliseconds(snd(a), u64(a, 0, "time"), u64(a, 1, "time")); return Value::None(); });
 	S.method("reset_start_time", {}, "None", "Forget a scheduled start.", [](Args &a) { ma_sound_reset_start_time(snd(a)); return Value::None(); });
 	S.method("reset_stop_time", {}, "None", "Forget a scheduled stop.", [](Args &a) { ma_sound_reset_stop_time(snd(a)); return Value::None(); });
 	S.method("reset_fade", {}, "None", "Forget a fade.", [](Args &a) { ma_sound_reset_fade(snd(a)); return Value::None(); });
 	S.method("reset_stop_time_and_fade", {}, "None", "Forget a scheduled stop and its fade.", [](Args &a) { ma_sound_reset_stop_time_and_fade(snd(a)); return Value::None(); });
-	S.method("set_end_callback", {{"handler", "function | None"}}, "None", "Call handler() after the sound reaches its end. It runs on the program's thread, from Audio.poll() (and from Engine.read_pcm_frames).", [](Args &a) {
+	S.method("set_end_callback", {{"handler", "function[() -> None] | None"}}, "None", "Call handler() after the sound reaches its end. It runs on the program's thread, from Audio.poll() (and from Engine.read_pcm_frames).", [](Args &a) {
 		ResP me = selfRes(a);
 		auto *b = static_cast<SoundBox *>(me.get());
 		if (!a.has(0)) {
